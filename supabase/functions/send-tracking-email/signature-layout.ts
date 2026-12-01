@@ -13,10 +13,10 @@ export function inkBounds(data: ArrayLike<number>, width: number, height: number
   return {x:left,y:top,width:right-left+1,height:bottom-top+1};
 }
 
-/** Render in ballpoint blue without changing the stored image or stroke geometry.
+/** Render in black ballpoint without changing the stored image or stroke geometry.
  * Modulate only existing ink density; never add marks to the signature.
  */
-export function blueInk(data: Uint8Array | Uint8ClampedArray, width = data.length / 4) {
+export function blackInk(data: Uint8Array | Uint8ClampedArray, width = data.length / 4) {
   const original=new Uint8Array(data);
   const height=data.length/4/width;
   const density=(x:number,y:number)=>{
@@ -28,11 +28,11 @@ export function blueInk(data: Uint8Array | Uint8ClampedArray, width = data.lengt
     const darkness=(255-Math.min(data[i],data[i+1],data[i+2]))/255;
     const coverage=data[i+3]*Math.min(1,darkness/0.88);
     const p=i/4, x=p%width, y=Math.floor(p/width);
-    // Subtle deterministic blue ink density variation, stable in every rendering.
+    // Subtle deterministic ink density variation, stable in every rendering.
     const tone=0.5+0.27*Math.sin(x*0.71+y*0.39)+0.23*Math.sin(x*1.57-y*1.21);
-    data[i]=Math.round(21+10*tone);
-    data[i+1]=Math.round(57+16*tone);
-    data[i+2]=Math.round(139+25*tone);
+    data[i]=0;
+    data[i+1]=0;
+    data[i+2]=0;
     const edge=Math.min(coverage,density(x-1,y),density(x+1,y),density(x,y-1),density(x,y+1));
     // Attenuate the stroke edges only; retain every visible mark and the core.
     data[i+3]=Math.round((0.62*coverage+0.38*edge)*(0.96+0.04*tone));

@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { PNG } from "npm:pngjs@7.0.0";
 import { Buffer } from "node:buffer";
-import { inkBounds, blueInk, SIGNATURE_HEIGHT_MM, SIGNATURE_GAP_MM } from "./signature-layout.ts";
+import { inkBounds, blackInk, SIGNATURE_HEIGHT_MM, SIGNATURE_GAP_MM } from "./signature-layout.ts";
 
 type Party = { nome?: string; endereco?: string; numero?: string; complemento?: string; cidade?: string; uf?: string; cep?: string; cnpj?: string; cpf_cnpj?: string; aos_cuidados?: string };
 type Gift = { nome?: string; valor?: number | string };
@@ -124,9 +124,6 @@ export async function buildDeclarationPdf(declaration: PdfDeclaration, sender: P
     [row.index, row.name, row.qty, money(row.value)].forEach((value,i)=>cell(value,offsets[i],y,columns[i],row.height,false,false,i===1?"left":i===3?"right":"center"));
     y += row.height; rowsThisPage++;
   }
-  while (rowsThisPage < 6 && y + 18 <= H - reservedFooter) {
-    columns.forEach((w,i)=>cell("",offsets[i],y,w,18)); y+=18; rowsThisPage++;
-  }
   const labelW = columns[0] + columns[1];
   cell("TOTAIS",margin,y,labelW,18,true,true);
   cell(values.reduce((sum,row)=>sum+row.qty,0),offsets[2],y,columns[2],18,true,true,"center");
@@ -153,7 +150,7 @@ export async function buildDeclarationPdf(declaration: PdfDeclaration, sender: P
       const from=((bounds.y+row)*decoded.width+bounds.x)*4;
       decoded.data.copy(pixels,row*bounds.width*4,from,from+bounds.width*4);
     }
-    blueInk(pixels,bounds.width);
+    blackInk(pixels,bounds.width);
     const signature=await pdf.embedPng(PNG.sync.write({width:bounds.width,height:bounds.height,data:pixels}));
     const heightPt=SIGNATURE_HEIGHT_MM*72/25.4;
     const gapPt=SIGNATURE_GAP_MM*72/25.4;

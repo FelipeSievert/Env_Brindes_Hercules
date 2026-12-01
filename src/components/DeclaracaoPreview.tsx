@@ -325,15 +325,6 @@ function DeclaracaoA4({
               </td>
             </tr>
           ))}
-          {/* Empty rows to fill table */}
-          {Array.from({ length: Math.max(0, 6 - declaracao.itens.length) }).map((_, i) => (
-            <tr key={`empty-${i}`}>
-              <td style={{ ...tdStyle, height: "6mm" }}>&nbsp;</td>
-              <td style={tdStyle}>&nbsp;</td>
-              <td style={tdStyle}>&nbsp;</td>
-              <td style={tdStyle}>&nbsp;</td>
-            </tr>
-          ))}
           {/* Totals row */}
           <tr>
             <td

@@ -91,7 +91,7 @@ export default function SignatureSettings() {
     active.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
     const [x,y] = point(e);
-    ctx.strokeStyle = "#173f98"; ctx.fillStyle = "#173f98"; ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#000000"; ctx.fillStyle = "#000000"; ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.beginPath(); ctx.arc(x,y,1,0,Math.PI*2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x,y);
     setDrawn(true); setConsent(false);

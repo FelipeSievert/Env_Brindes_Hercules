@@ -162,7 +162,7 @@ export default function DeclaracoesGeradas({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar por número, destinatário ou cidade..."
+            placeholder="Pesquisar por destinatário ou cidade..."
             className="w-full pl-9 pr-4 py-2.5 border border-[#DDE3EC] rounded text-sm font-['Inter'] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1A3A6B]/30 focus:border-[#1A3A6B] bg-white"
           />
         </div>
@@ -191,7 +191,7 @@ export default function DeclaracoesGeradas({
         <table className="w-full">
           <thead>
             <tr className="border-b border-[#DDE3EC] bg-[#F8FAFC]">
-              {["Número", "Destinatário", "Cidade", "Data", "Responsável", "Gerada por", "Qtd.", "Peso", "Status", "Rastreio", "Código Rastreio", "Ações"].map((h) => (
+              {["Destinatário", "Cidade", "Data", "Responsável", "Gerada por", "Qtd.", "Peso", "Status", "Rastreio", "Código Rastreio", "Ações"].map((h) => (
                 <th key={h} className="px-4 py-3 text-left text-[10px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B] whitespace-nowrap">
                   {h}
                 </th>
@@ -214,9 +214,6 @@ export default function DeclaracoesGeradas({
                       : i % 2 === 0 ? "" : "bg-[#F8FAFC]/50"
                   }`}
                 >
-                  <td className="px-4 py-3.5 text-sm font-['JetBrains_Mono',monospace] text-[#1A3A6B] font-500 whitespace-nowrap">
-                    {dec.numero}
-                  </td>
                   <td className="px-4 py-3.5 text-sm text-[#1E293B] font-['Inter'] font-500">
                     {dec.destinatario?.nome ?? 'Destinatário não informado'}
                   </td>
@@ -324,7 +321,7 @@ export default function DeclaracoesGeradas({
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={12} className="px-5 py-10 text-center text-sm text-[#64748B] font-['Inter']">
+                <td colSpan={11} className="px-5 py-10 text-center text-sm text-[#64748B] font-['Inter']">
                   Nenhuma declaração encontrada.
                 </td>
               </tr>

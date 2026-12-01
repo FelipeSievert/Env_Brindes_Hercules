@@ -434,7 +434,7 @@ function DeclaracaoA4({
             display: "flex",
             justifyContent: "space-between",
             alignItems: "flex-end",
-            marginTop: declaracao.assinaturaImagem ? "1mm" : "4mm",
+            marginTop: declaracao.assinaturaImagem ? "0mm" : "4mm",
             gap: "8mm",
           }}
         >
@@ -446,7 +446,8 @@ function DeclaracaoA4({
             <div
               style={{
                 borderTop: "1px solid #000",
-                paddingTop: "3px",
+                paddingTop: declaracao.assinaturaImagem ? "0px" : "3px",
+                 lineHeight: declaracao.assinaturaImagem ? 1.1 : undefined,
                 fontSize: "8pt",
               }}
             >

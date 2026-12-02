@@ -229,9 +229,10 @@ function Privacy() {
           <code className="break-all text-[0.92em]">
             https://www.googleapis.com/auth/gmail.send
           </code>{" "}
-          se limita ao envio de mensagens. As permissões <code>openid</code> e{" "}
-          <code>email</code> permitem consultar e verificar o endereço da conta
-          Google e confirmar que ele corresponde ao remetente autorizado.
+          se limita ao envio de mensagens. A atualização da integração em
+          revisão acrescenta as permissões <code>openid</code> e{" "}
+          <code>email</code> para verificar o endereço da conta Google e
+          confirmar que ele corresponde ao remetente autorizado.
         </p>
         <p>
           Para enviar uma notificação, o sistema entrega ao Gmail o endereço do
@@ -242,10 +243,9 @@ function Privacy() {
         </p>
         <p>
           O endereço da conta remetente e a credencial de renovação são
-          armazenados no servidor. Os tokens temporários são usados para
-          verificar a identidade do remetente e realizar envios autorizados. A
-          revogação bloqueia novos envios até que a conta seja autorizada
-          novamente. Para revogar, acesse{" "}
+          armazenados no servidor. Os tokens temporários de acesso permitem
+          realizar os envios autorizados. A revogação bloqueia novos envios até
+          que a conta seja autorizada novamente. Para revogar, acesse{" "}
           <a
             className={legalLink}
             href="https://myaccount.google.com/connections"
@@ -257,10 +257,11 @@ function Privacy() {
       </LegalSection>
       <LegalSection title="Uso de dados do Google">
         <p>
-          O sistema usa os dados recebidos das APIs do Google para verificar a
-          conta remetente, renovar o acesso e transmitir notificações de remessa
-          aos endereços associados à operação. Esse uso segue os requisitos de
-          Uso Limitado da{" "}
+          O sistema usa os dados recebidos das APIs do Google para renovar o
+          acesso e transmitir notificações de remessa aos endereços associados à
+          operação. Na versão em revisão, a integração também usa os dados da
+          autorização para verificar a conta remetente. Esse uso segue os
+          requisitos de Uso Limitado da{" "}
           <a
             className={legalLink}
             href="https://developers.google.com/terms/api-services-user-data-policy"

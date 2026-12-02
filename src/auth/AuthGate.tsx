@@ -69,6 +69,11 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
       {forgot ? "Voltar ao login" : "Esqueci minha senha"}
     </button>
     <p className="text-xs text-[#64748B]">Ainda não tem acesso? Solicite um convite ao administrador.</p>
+    <nav aria-label="Informações institucionais" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#DDE3EC] pt-4 text-xs text-[#1A3A6B]">
+      <a className="underline underline-offset-4" href="/sobre">Sobre o sistema</a>
+      <a className="underline underline-offset-4" href="/privacidade">Privacidade</a>
+      <a className="underline underline-offset-4" href="/termos">Termos</a>
+    </nav>
   </AuthCard>;
 }
 

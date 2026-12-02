@@ -4,6 +4,11 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
 import siteConfiguration from './.figma/make/site.json'
+import vercelConfiguration from './vercel.json'
+
+const institutionalPages = new Set(vercelConfiguration.rewrites
+  .filter(({ destination }) => destination === '/institucional.html')
+  .map(({ source }) => source))
 
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -13,6 +18,12 @@ export default defineConfig(({ mode }) => {
   return {
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : '/',
     build: {
+      rolldownOptions: {
+        input: {
+          index: path.resolve(__dirname, 'index.html'),
+          institucional: path.resolve(__dirname, 'institucional.html'),
+        },
+      },
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
     },
@@ -91,17 +102,33 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
   const headEnd = config.customScripts?.headEnd ?? ''
   const bodyStart = config.customScripts?.bodyStart ?? ''
   const bodyEnd = config.customScripts?.bodyEnd ?? ''
-  const robotsTxt = config.robots?.index === false ? 'User-agent: *\nDisallow: /\n' : ''
+  const allowInstitutionalPages = [...institutionalPages, '/assets/']
+    .map(route => `Allow: ${route.endsWith('/') ? route : route + '$'}\n`).join('')
+  const robotsTxt = config.robots?.index === false
+    ? `User-agent: *\nDisallow: /\n${allowInstitutionalPages}`
+    : ''
+
+  function rewriteInstitutionalPage(req: { url?: string }, _res: unknown, next: () => void) {
+    const [pathname, query] = req.url?.split('?', 2) ?? []
+    if (pathname && institutionalPages.has(pathname.replace(/\/$/, ''))) {
+      req.url = query ? `/institucional.html?${query}` : '/institucional.html'
+    }
+    next()
+  }
 
   return {
     name: 'figma-site-configuration',
     configureServer(server) {
+      server.middlewares.use(rewriteInstitutionalPage)
       server.middlewares.use((req, res, next) => {
         if (!robotsTxt || req.url?.split('?')[0] !== '/robots.txt') return next()
 
         res.setHeader('Content-Type', 'text/plain; charset=utf-8')
         res.end(robotsTxt)
       })
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewriteInstitutionalPage)
     },
     generateBundle() {
       if (!robotsTxt) return
@@ -114,7 +141,9 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
     },
     transformIndexHtml: {
       order: 'pre',
-      handler(html) {
+      handler(html, context) {
+        if (path.basename(context.filename) === 'institucional.html') return html
+
         let result = html
         result = replaceHtmlCommentSlot(result, 'figma:lang', language)
         result = replaceHtmlCommentSlot(result, 'figma:title', escapeHtmlText(title))

@@ -15,11 +15,17 @@ import ConfiguracoesTela from "./components/Configuracoes";
 import ImportarDeclaracoesWord from "./components/ImportarDeclaracoesWord";
 import AdministrarUsuarios from "./components/AdministrarUsuarios";
 import { useAuth } from "./auth/AuthGate";
+import type { GmailOAuthOutcome } from "./lib/gmailIntegration";
 
 export default function App() {
   const { user, signOut } = useAuth();
+  const isAdmin = user.role === "master" || user.role === "admin";
+  const [gmailOAuthOutcome, setGmailOAuthOutcome] = useState<GmailOAuthOutcome | null>(() => {
+    const result = new URLSearchParams(window.location.search).get("gmail_oauth");
+    return isAdmin && (result === "connected" || result === "error") ? result : null;
+  });
   const [responsaveis, setResponsaveis] = useState<import("./types").Responsavel[]>([]);
-  const [page, setPage]                 = useState<Page>("dashboard");
+  const [page, setPage]                 = useState<Page>(gmailOAuthOutcome ? "configuracoes" : "dashboard");
   const [destinatarios, setDestinatarios] = useState<Destinatario[]>([]);
   const [brindes, setBrindes]           = useState<Brinde[]>([]);
   const [declaracoes, setDeclaracoes]   = useState<Declaracao[]>([]);
@@ -66,8 +72,17 @@ export default function App() {
     loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("gmail_oauth")) {
+      url.searchParams.delete("gmail_oauth");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }, []);
+
   function handleNavigate(p: Page) {
     setPage(p);
+    if (p !== "configuracoes") setGmailOAuthOutcome(null);
     if (p !== "declaracao-preview") setPreviewDec(null);
   }
 
@@ -172,7 +187,7 @@ export default function App() {
     <div className="flex h-full bg-[#F1F4F8]">
       <Sidebar
         currentPage={page}
-        isAdmin={user.role === "master" || user.role === "admin"}
+        isAdmin={isAdmin}
         onSignOut={() => { void signOut(); }}
         onNavigate={handleNavigate}
         notificacoes={notificacoes}
@@ -276,10 +291,12 @@ export default function App() {
             onImported={(updated) => setDestinatarios(updated)}
           />
         )}
-        {page === "usuarios" && (user.role === "master" || user.role === "admin") && <AdministrarUsuarios />}
+        {page === "usuarios" && isAdmin && <AdministrarUsuarios />}
         {page === "configuracoes" && (
           <ConfiguracoesTela
             config={config}
+            canManageGmail={isAdmin}
+            gmailOAuthOutcome={gmailOAuthOutcome}
             onSave={async (c) => {
               await db.saveConfig(c);
               setConfig(c);

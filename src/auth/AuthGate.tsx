@@ -20,12 +20,13 @@ export function useAuth(): AuthValue {
   return context;
 }
 
-function AuthCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return <div className="min-h-screen bg-[#F1F4F8] flex items-center justify-center p-4">
+function AuthCard({ title, description, children, embedded }: { title: string; description: string; children: ReactNode; embedded: boolean }) {
+  const Heading = embedded ? "h2" : "h1";
+  return <div className={embedded ? "flex" : "min-h-screen bg-[#F1F4F8] flex items-center justify-center p-4"}>
     <section className="w-full max-w-md bg-white border border-[#DDE3EC] rounded-lg shadow-sm p-8 space-y-5">
-      <div><div className="text-[#1A3A6B] font-bold text-xl tracking-wide">HERCULES</div>
-        <p className="text-[#64748B] text-xs uppercase tracking-widest">Envio de Brindes</p></div>
-      <div><h1 className="text-xl font-semibold text-[#1E293B]">{title}</h1>
+      {!embedded && <div><div className="text-[#1A3A6B] font-bold text-xl tracking-wide">HERCULES</div>
+        <p className="text-[#64748B] text-xs uppercase tracking-widest">Envio de Brindes</p></div>}
+      <div><Heading className="text-xl font-semibold text-[#1E293B]">{title}</Heading>
         <p className="text-sm text-[#64748B] mt-1">{description}</p></div>
       {children}
     </section>
@@ -34,7 +35,7 @@ function AuthCard({ title, description, children }: { title: string; description
 const fieldClass = "w-full border border-[#DDE3EC] rounded p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-200";
 const buttonClass = "w-full bg-[#1A3A6B] text-white rounded p-2.5 text-sm font-semibold disabled:opacity-50";
 
-function Login({ onSuccess }: { onSuccess: () => void }) {
+function Login({ onSuccess, embedded }: { onSuccess: () => void; embedded: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,7 +56,7 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Falha na autenticação."); }
     finally { setBusy(false); }
   }
-  return <AuthCard title={forgot ? "Recuperar senha" : "Acessar sistema"}
+  return <AuthCard embedded={embedded} title={forgot ? "Recuperar senha" : "Acessar sistema"}
     description="Acesso exclusivo para funcionários convidados pelo administrador.">
     <form onSubmit={submit} className="space-y-4">
       <label className="block text-sm text-[#475569]">E-mail
@@ -72,7 +73,7 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
   </AuthCard>;
 }
 
-export default function AuthGate({ children }: { children: ReactNode }) {
+export default function AuthGate({ children, embedded = false }: { children: ReactNode; embedded?: boolean }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<SystemUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,10 +150,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível definir a senha."); }
     finally { setBusy(false); }
   }
-  if (loading) return <AuthCard title="Verificando acesso" description="Conectando sua conta ao sistema..."><p className="text-sm">Aguarde a verificação da sessão.</p></AuthCard>;
-  if (!session) return <Login onSuccess={() => setReload(n => n + 1)} />;
+  if (loading) return <AuthCard embedded={embedded} title="Verificando acesso" description="Conectando sua conta ao sistema..."><p className="text-sm">Aguarde a verificação da sessão.</p></AuthCard>;
+  if (!session) return <Login embedded={embedded} onSuccess={() => setReload(n => n + 1)} />;
   if (user?.status === "invited" || (user?.status === "active" && recovering)) {
-    return <AuthCard title={user.status === "invited" ? "Ativar convite" : "Criar nova senha"}
+    return <AuthCard embedded={embedded} title={user.status === "invited" ? "Ativar convite" : "Criar nova senha"}
       description="Defina sua senha para acessar o sistema com segurança.">
       <form onSubmit={completePassword} className="space-y-4">
         <label className="block text-sm">Nova senha<input className={fieldClass} type="password" autoComplete="new-password" minLength={10} required value={password} onChange={e=>setPassword(e.target.value)}/></label>
@@ -163,7 +164,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       <button className="text-sm underline text-[#1A3A6B]" onClick={signOut}>Sair</button>
     </AuthCard>;
   }
-  if (!user || user.status !== "active") return <AuthCard title="Acesso não autorizado"
+  if (!user || user.status !== "active") return <AuthCard embedded={embedded} title="Acesso não autorizado"
     description={error || "Esta conta não possui acesso ativo. Procure o administrador."}>
     <button className={buttonClass} onClick={signOut}>Voltar ao login</button>
   </AuthCard>;

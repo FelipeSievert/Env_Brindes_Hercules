@@ -1,16 +1,129 @@
 <!doctype html>
-<html lang="<!-- figma:lang -->">
+<html lang="pt-BR">
   <head>
-    <!-- figma:head-start -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title><!-- figma:title --></title>
-    <!-- figma:head-end -->
+    <meta name="description" content="Conheça o Envio de Brindes Hércules, ferramenta interna de estoque, declarações de conteúdo e acompanhamento de remessas." />
+    <meta name="robots" content="noindex, follow" />
+    <title>Envio de Brindes Hércules</title>
+    <script>
+      // Os links de convite, recuperação e alteração de e-mail já emitidos podem voltar à raiz.
+      (() => {
+        const { search, hash } = window.location;
+        const query = new URLSearchParams(search);
+        const fragment = new URLSearchParams(hash.slice(1));
+        const authKeys = ['code', 'token_hash', 'access_token', 'refresh_token', 'error', 'error_code', 'error_description'];
+        const authTypes = ['invite', 'recovery', 'email_change', 'signup', 'magiclink', 'email'];
+        if ([query, fragment].some(params => authKeys.some(key => params.has(key)) || authTypes.includes(params.get('type')))) {
+          window.location.replace('/login' + search + hash);
+        }
+      })();
+    </script>
+    <style>
+      :root {
+        --navy: #1a3a6b;
+        --ink: #1e293b;
+        --muted: #475569;
+        --surface: #f1f4f8;
+        --line: #dde3ec;
+        color: var(--ink);
+        background: white;
+        font: 1rem/1.6 system-ui, sans-serif;
+      }
+
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; }
+      a { color: var(--navy); text-underline-offset: .24em; }
+      a:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+      .wrap { width: min(100% - 2.5rem, 66rem); margin-inline: auto; }
+      .masthead { color: white; background: var(--navy); }
+      .masthead .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .7rem 1.5rem;
+        padding-block: .875rem;
+      }
+      .brand { display: inline-flex; align-items: center; gap: .65rem; font-weight: 700; }
+      .brand img { display: block; flex: none; }
+      .masthead a { color: inherit; font-weight: 550; }
+      .hero { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .hero .wrap { padding-block: clamp(2.25rem, 6vw, 4.75rem); }
+      h1, h2, h3 { color: var(--navy); line-height: 1.2; }
+      h1 { margin: 0; max-width: 20ch; font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.04em; }
+      h2 { margin: 0; font-size: clamp(1.45rem, 3vw, 1.85rem); letter-spacing: -.02em; }
+      h3 { margin: 0 0 .45rem; font-size: 1.1rem; }
+      p { margin: .8rem 0 0; }
+      .lead { max-width: 57ch; font-size: clamp(1rem, 2vw, 1.2rem); }
+      .audience, .function-list p, .gmail p { color: var(--muted); }
+      .audience { max-width: 65ch; }
+      .button {
+        display: inline-block;
+        margin-top: 1.5rem;
+        border-radius: .45rem;
+        padding: .7rem 1.25rem;
+        background: var(--navy);
+        color: white;
+        text-decoration: none;
+        font-weight: 700;
+      }
+      .button:hover { background: #142e56; }
+      .button:focus-visible { outline-color: var(--navy); }
+      .details { padding-block: clamp(1.75rem, 4vw, 3rem); }
+      .function-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+        margin: 1rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .function-list li { padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
+      .function-list p { margin: 0; }
+      .gmail { margin-top: 1.75rem; padding: 1.25rem; border-left: 3px solid var(--navy); background: var(--surface); }
+      .gmail p { max-width: 78ch; }
+      .gmail code { color: var(--navy); font-size: .93em; }
+
+      @media (max-width: 42rem) {
+        .function-list { grid-template-columns: 1fr; }
+        .wrap { width: calc(100% - 2rem); }
+      }
+    </style>
   </head>
   <body>
-    <!-- figma:body-start -->
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-    <!-- figma:body-end -->
+    <header class="masthead">
+      <div class="wrap">
+        <div class="brand"><img src="/src/assets/hercules-h.svg" alt="" width="30" height="30" />HERCULES</div>
+        <nav aria-label="Informações institucionais"><a href="/privacidade">Política de Privacidade</a></nav>
+      </div>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="app-name">
+        <div class="wrap">
+          <h1 id="app-name">Envio de Brindes Hércules</h1>
+          <p class="lead">Sistema interno para organizar o estoque de brindes, preparar remessas e acompanhar os envios da Hércules.</p>
+          <p class="audience">Destinado às equipes autorizadas que cuidam do cadastro, das declarações de conteúdo e do rastreamento das remessas.</p>
+          <a class="button" href="/login">Acessar sistema</a>
+        </div>
+      </section>
+
+      <div class="wrap details">
+        <section aria-labelledby="features">
+          <h2 id="features">O que o sistema faz</h2>
+          <ul class="function-list">
+            <li><h3>Estoque de brindes</h3><p>Cadastra itens, controla o saldo e registra as saídas de brindes.</p></li>
+            <li><h3>Declarações de conteúdo</h3><p>Organiza destinatários e responsáveis e gera as declarações que acompanham as remessas.</p></li>
+            <li><h3>Rastreamento</h3><p>Registra códigos de rastreio e encaminha avisos operacionais às pessoas responsáveis.</p></li>
+          </ul>
+        </section>
+
+        <section class="gmail" aria-labelledby="gmail">
+          <h2 id="gmail">Como o sistema usa o Gmail</h2>
+          <p>A integração usa uma conta Gmail autorizada como remetente dos avisos com o código de rastreio e, quando aplicável, a declaração de conteúdo em PDF. Quando habilitados, os lembretes de rastreio pendente também são enviados por essa conta.</p>
+          <p>O sistema solicita a permissão <code>gmail.send</code> para enviar essas mensagens em nome da conta remetente. A leitura da caixa de entrada exige outra permissão. O acesso ao aplicativo usa a conta de trabalho cadastrada no sistema.</p>
+        </section>
+      </div>
+    </main>
   </body>
 </html>

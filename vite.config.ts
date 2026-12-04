@@ -15,6 +15,12 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
+      rolldownOptions: {
+        input: {
+          home: path.resolve(__dirname, 'index.html'),
+          login: path.resolve(__dirname, 'login.html'),
+        },
+      },
     },
     plugins: [
       react(),
@@ -91,7 +97,9 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
   const headEnd = config.customScripts?.headEnd ?? ''
   const bodyStart = config.customScripts?.bodyStart ?? ''
   const bodyEnd = config.customScripts?.bodyEnd ?? ''
-  const robotsTxt = config.robots?.index === false ? 'User-agent: *\nDisallow: /\n' : ''
+  const robotsTxt = config.robots?.index === false
+    ? 'User-agent: *\nAllow: /$\nAllow: /privacidade$\nAllow: /google1ec2f34050bc0a8e.html$\nDisallow: /\n'
+    : ''
 
   return {
     name: 'figma-site-configuration',
@@ -114,7 +122,8 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
     },
     transformIndexHtml: {
       order: 'pre',
-      handler(html) {
+      handler(html, context) {
+        if (context.filename === path.resolve(__dirname, 'index.html')) return html
         let result = html
         result = replaceHtmlCommentSlot(result, 'figma:lang', language)
         result = replaceHtmlCommentSlot(result, 'figma:title', escapeHtmlText(title))

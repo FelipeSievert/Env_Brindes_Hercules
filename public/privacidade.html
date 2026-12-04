@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Política de Privacidade em revisão do sistema Envio de Brindes Hércules.">
+  <meta name="robots" content="noindex, follow">
+  <link rel="canonical" href="https://env-brindes-hercules.vercel.app/privacidade">
+  <title>Política de Privacidade | Envio de Brindes Hércules</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f1f4f8; color: #1e293b; font: 1rem/1.65 system-ui, sans-serif; }
+    .brand { background: #1a3a6b; padding: .9rem max(1rem, calc((100% - 50rem) / 2)); }
+    .brand a { color: white; font-weight: 650; }
+    main { margin: 1.75rem auto; width: min(calc(100% - 2rem), 50rem); background: white; padding: clamp(1rem, 4vw, 2.5rem); border: 1px solid #dde3ec; border-radius: .65rem; overflow-wrap: anywhere; }
+    h1, h2, a { color: #1a3a6b; }
+    h1 { margin: 0; font-size: clamp(1.85rem, 6vw, 2.55rem); line-height: 1.2; }
+    h2 { font-size: 1.35rem; line-height: 1.35; margin-bottom: .5rem; }
+    section { margin-top: 2rem; scroll-margin-top: 1rem; }
+    a { text-underline-offset: .2em; }
+    p, ul { margin: .4rem 0 .8rem; }
+    li + li { margin-top: .25rem; }
+    nav { background: #f1f4f8; border-radius: .5rem; padding: .9rem 1rem; }
+    nav ol { margin: .35rem 0 0; padding-left: 1.5rem; }
+    .draft { background: #fff6df; border: 1px solid #e7cd92; border-radius: .4rem; padding: .75rem 1rem; margin: 1rem 0; }
+    .date { color: #475569; }
+    @media print {
+      body { background: white; }
+      .brand, nav { display: none; }
+      main { margin: 0; width: 100%; padding: 0; border: none; }
+      h2 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="brand"><a href="/">Envio de Brindes Hércules</a></header>
+  <main>
+    <h1>Política de Privacidade</h1>
+    <p class="date">Versão provisória 0.1 · Atualizada em <time datetime="2026-12-04">4 de dezembro de 2026</time></p>
+    <p class="draft"><strong>Minuta em revisão.</strong> A identificação dos responsáveis, o canal de privacidade e as demais informações pendentes indicadas no texto aguardam validação.</p>
+    <nav aria-label="Sumário">
+      <strong>Neste documento</strong>
+      <ol>
+        <li><a href="#responsaveis-pelo-tratamento">Aplicação e responsáveis pelo tratamento</a></li>
+        <li><a href="#dados-e-finalidades">Dados tratados e finalidades</a></li>
+        <li><a href="#bases-legais">Bases legais em avaliação</a></li>
+        <li><a href="#assinaturas-e-documentos">Assinaturas e declarações de conteúdo</a></li>
+        <li><a href="#servicos-do-google">Integração com Google e Gmail</a></li>
+        <li><a href="#compartilhamento-e-hospedagem">Compartilhamento, hospedagem e transferências</a></li>
+        <li><a href="#seguranca-e-sessao">Segurança, cookies e sessão</a></li>
+        <li><a href="#retencao-e-exclusao">Retenção e exclusão</a></li>
+        <li><a href="#direitos-e-atualizacoes">Direitos, contato e atualizações</a></li>
+      </ol>
+    </nav>
+
+    <section id="responsaveis-pelo-tratamento">
+      <h2>1. Aplicação e responsáveis pelo tratamento</h2>
+      <p>O Envio de Brindes Hércules apoia o cadastro de destinatários e responsáveis, o controle de estoque e de saídas, a emissão de declarações de conteúdo e o acompanhamento dos envios.</p>
+      <p>A aplicação foi desenvolvida por iniciativa de um desenvolvedor independente, pessoa física. A identificação pública do responsável pela aplicação está pendente de validação.</p>
+      <p>A identificação do controlador e a divisão de responsabilidades pelo tratamento ainda estão em definição.</p>
+    </section>
+
+    <section id="dados-e-finalidades">
+      <h2>2. Dados tratados e finalidades</h2>
+      <ul>
+        <li>Contas de trabalho. Nome, e-mail, identificador de conta, perfil e situação de acesso são usados para convites, autenticação, recuperação de senha e gestão de permissões. O Supabase Auth processa as credenciais de acesso.</li>
+        <li>Destinatários e contatos. Usuários autorizados cadastram nome, endereço, CPF ou CNPJ, categorias e, conforme a operação, pessoa aos cuidados de quem segue o envio. Esses dados identificam o destino, apoiam a logística e compõem a declaração de conteúdo. Um cadastro também pode ser preenchido a partir de campos extraídos de um arquivo Word no navegador e conferidos pelo usuário.</li>
+        <li>Responsáveis e pessoas em cópia. Nome, e-mail de contato, mensagem e código de rastreio são usados para acompanhar a operação e encaminhar avisos. O histórico registra o destinatário do e-mail, a cópia quando houver, a situação, as tentativas e a data de envio quando confirmada.</li>
+        <li>Operação e auditoria. Declarações registram conteúdos, quantidades, peso, datas, situação, código de rastreio e dados do remetente e do destinatário. Algumas operações mantêm autoria, datas e histórico de alterações para controle, integridade e apuração de ocorrências.</li>
+        <li>Ciência e aceite. Quando esse fluxo estiver habilitado para documentos vigentes, o sistema registra o identificador do usuário, o documento, a versão, o tipo de confirmação e a data e hora do servidor para comprovar o evento.</li>
+      </ul>
+    </section>
+
+    <section id="bases-legais">
+      <h2>3. Bases legais em avaliação</h2>
+      <p>A base legal depende da finalidade e do papel de cada responsável. Para as operações descritas, estão em avaliação o cumprimento de obrigação legal ou regulatória, a execução de contrato do qual o titular seja parte, o exercício regular de direitos e o legítimo interesse, quando preenchidos os requisitos da LGPD. A definição por finalidade está pendente de validação.</p>
+      <p>Quando o tratamento depender de consentimento, a autorização deve indicar a finalidade específica e permitir revogação. A ciência desta política e o aceite dos Termos de Uso são registros distintos da autorização OAuth e do consentimento previsto na LGPD.</p>
+      <ul>
+        <li><a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm">Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018)</a></li>
+      </ul>
+    </section>
+
+    <section id="assinaturas-e-documentos">
+      <h2>4. Assinaturas e declarações de conteúdo</h2>
+      <p>O usuário pode desenhar ou importar uma imagem de assinatura para reutilização. A aplicação armazena uma imagem PNG associada à conta e permite trocar ou remover a imagem de uso pessoal. Quando a assinatura é incluída em uma declaração, uma cópia fica vinculada ao documento emitido.</p>
+      <p>A remoção da imagem pessoal mantém as cópias vinculadas a declarações anteriores. Usuários autorizados podem consultar, imprimir ou exportar declarações. A imagem pode integrar o PDF enviado por e-mail em uma operação de rastreio.</p>
+    </section>
+
+    <section id="servicos-do-google">
+      <h2>5. Integração com Google e Gmail</h2>
+      <p>A aplicação usa uma conta remetente configurada para enviar avisos operacionais de rastreio. O acesso ao sistema pelos usuários convidados usa e-mail e senha pelo Supabase Auth.</p>
+      <p>O fluxo de autorização solicita o escopo https://www.googleapis.com/auth/gmail.send para enviar mensagens em nome da conta remetente. Esse escopo autoriza o envio. A leitura da caixa de entrada exige outra autorização.</p>
+      <p>O sistema guarda no banco de dados o e-mail do remetente e um token de renovação. O armazenamento é restrito ao servidor. Para o envio, o servidor troca o token de renovação por um token de acesso via HTTPS e o utiliza na chamada à API. O segredo do cliente OAuth fica na configuração do servidor.</p>
+      <p>O Google processa o e-mail do remetente, os endereços do responsável e de eventuais pessoas em cópia, o assunto, a mensagem e o PDF quando anexado. O documento pode conter identificação, endereço, CPF ou CNPJ informado, dados do envio e a imagem da assinatura vinculada à declaração.</p>
+      <p>Quando habilitados, os lembretes de rastreio em atraso também são enviados pelo Gmail ao e-mail configurado e podem incluir o nome e a cidade e estado do destinatário e a data da remessa.</p>
+      <p>Quem administra a conta Google remetente pode retirar a autorização na página de conexões do Google. Para retirar a vinculação local ou pedir exclusão dos dados relacionados à integração, procure o contato institucional indicado na seção 9. Retirar a autorização interrompe o acesso futuro pela integração e mantém registros e mensagens já existentes sujeitos aos critérios aplicáveis.</p>
+      <p>A declaração de conformidade com os requisitos de Uso Limitado (Limited Use) do Google depende da validação das práticas operacionais da integração, inclusive proteção, retenção e exclusão dos dados.</p>
+      <ul>
+        <li><a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Dados de Usuários dos Serviços de API do Google</a></li>
+        <li><a href="https://myaccount.google.com/connections">Gerenciar conexões da Conta do Google</a></li>
+      </ul>
+    </section>
+
+    <section id="compartilhamento-e-hospedagem">
+      <h2>6. Compartilhamento, hospedagem e transferências</h2>
+      <p>A interface web é hospedada na Vercel. O Supabase fornece autenticação, banco de dados PostgreSQL e funções de servidor. O banco de dados do ambiente em uso está hospedado nos Estados Unidos. Os serviços do Google processam os avisos descritos nesta política. O navegador também carrega fontes do Google Fonts ao abrir a aplicação.</p>
+      <p>Pessoas autorizadas na operação acessam os registros de acordo com suas permissões. Quem recebe aviso de rastreio pode receber uma cópia da declaração. Documentos impressos ou exportados também podem ser encaminhados por pessoas autorizadas para atender à operação de envio.</p>
+      <p>A utilização de serviços e infraestrutura no exterior envolve transferências internacionais. A identificação dos instrumentos aplicáveis e dos demais locais de tratamento depende de confirmação antes da publicação desta política.</p>
+    </section>
+
+    <section id="seguranca-e-sessao">
+      <h2>7. Segurança, cookies e sessão</h2>
+      <p>O acesso operacional depende de convite, autenticação e conta ativa. As permissões são verificadas pela aplicação e pelo banco de dados. A integração de e-mail usa credenciais de servidor. O banco restringe a leitura direta da tabela de tokens a acessos privilegiados de servidor.</p>
+      <p>A aplicação usa o armazenamento local do navegador para persistir e renovar a sessão do Supabase Auth. Se o armazenamento for limpo, pode ser necessário entrar novamente. Serviços de hospedagem ou de terceiros podem operar seus próprios mecanismos. O uso de cookies ou tecnologias adicionais na infraestrutura precisa de confirmação.</p>
+    </section>
+
+    <section id="retencao-e-exclusao">
+      <h2>8. Retenção e exclusão</h2>
+      <p>Alguns registros de operação conservam histórico mesmo após a retirada da consulta normal. Por exemplo, a exclusão lógica de uma declaração preserva dados operacionais no banco. Cópias que já tenham sido impressas, exportadas ou entregues por e-mail precisam ser tratadas separadamente.</p>
+      <p>Na análise de uma solicitação, são considerados a finalidade do tratamento, os vínculos entre registros e as hipóteses de conservação admitidas pela LGPD. Os prazos e critérios de eliminação precisam abranger contas, operações, assinaturas, tokens, logs e backups.</p>
+      <p>Os prazos por categoria e o procedimento de eliminação estão pendentes de validação.</p>
+    </section>
+
+    <section id="direitos-e-atualizacoes">
+      <h2>9. Direitos, contato e atualizações</h2>
+      <p>Titulares e representantes podem solicitar acesso, correção e exclusão de dados, conforme a LGPD. Procure o contato institucional que você já utiliza para tratar do envio de brindes e peça encaminhamento ao responsável pelo tratamento. O canal de privacidade dedicado está em definição.</p>
+      <p>A política identifica sua versão e a data da última revisão. Mudanças relevantes serão refletidas em nova versão. A data de publicação identificará a versão aprovada para vigorar.</p>
+    </section>
+  </main>
+</body>
+</html>

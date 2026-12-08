@@ -98,7 +98,16 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
   const bodyStart = config.customScripts?.bodyStart ?? ''
   const bodyEnd = config.customScripts?.bodyEnd ?? ''
   const robotsTxt = config.robots?.index === false
-    ? 'User-agent: *\nAllow: /$\nAllow: /privacidade$\nAllow: /google1ec2f34050bc0a8e.html$\nDisallow: /\n'
+    ? [
+        'User-agent: *',
+        'Allow: /$',
+        'Allow: /privacidade$',
+        'Allow: /termos$',
+        'Allow: /institucional.css$',
+        'Allow: /google1ec2f34050bc0a8e.html$',
+        'Disallow: /',
+        '',
+      ].join('\n')
     : ''
 
   return {

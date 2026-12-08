@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Destinatario } from "../types";
 import * as db from "../lib/db";
+import { EMPTY_RECIPIENT_FIELD, recipientDocumentKey, searchKey, type RecipientImportRow } from "../lib/recipient";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -44,16 +45,6 @@ interface FileRow {
 const DEBUG = false;
 function dbg(...args: unknown[]) {
   if (DEBUG) console.log("[ImportarDocx]", ...args);
-}
-
-/** Remove acentos, maiúsculas, colapsa espaços */
-function normalize(text: string): string {
-  return text
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**
@@ -364,34 +355,30 @@ function findDuplicate(
   ext: ExtractedDestinatario,
   existing: Destinatario[]
 ): Destinatario | undefined {
-  if (ext.cpfCnpj) {
-    const found = existing.find(
-      (d) => d.cpfCnpj && d.cpfCnpj.replace(/\D/g, "") === ext.cpfCnpj.replace(/\D/g, "")
-    );
-    if (found) return found;
+  const document = recipientDocumentKey(ext.cpfCnpj);
+  if (document) {
+    const matches = existing.filter(d => recipientDocumentKey(d.cpfCnpj) === document);
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) throw new Error("O CPF/CNPJ pertence a mais de um cadastro. Revise o destinatário antes de importar.");
   }
-  if (ext.cep) {
-    const found = existing.find(
-      (d) =>
-        d.nome.toUpperCase() === ext.nome.toUpperCase() &&
-        d.cep.replace(/\D/g, "") === ext.cep.replace(/\D/g, "")
-    );
-    if (found) return found;
-  }
-  return existing.find(
-    (d) =>
-      d.nome.toUpperCase() === ext.nome.toUpperCase() &&
-      d.endereco.toUpperCase() === ext.endereco.toUpperCase() &&
-      d.cidade.toUpperCase() === ext.cidade.toUpperCase()
+  const candidates = existing.filter(d =>
+    searchKey(d.nome) === searchKey(ext.nome) && (!document || !recipientDocumentKey(d.cpfCnpj))
   );
+  const postalCode = ext.cep.replace(/\D/g, "");
+  const matches = candidates.filter(d =>
+    (postalCode && d.cep.replace(/\D/g, "") === postalCode) ||
+    (ext.endereco.trim() && searchKey(d.endereco) === searchKey(ext.endereco) && searchKey(d.cidade) === searchKey(ext.cidade))
+  );
+  if (matches.length > 1) throw new Error("Mais de um cadastro corresponde ao documento. Revise o destinatário antes de importar.");
+  return matches[0];
 }
 
 function hasDiff(ext: ExtractedDestinatario, existing: Destinatario): boolean {
   return (
-    ext.cidade.toUpperCase() !== existing.cidade.toUpperCase() ||
-    ext.uf.toUpperCase() !== existing.uf.toUpperCase() ||
+    searchKey(ext.cidade) !== searchKey(existing.cidade) ||
+    searchKey(ext.uf) !== searchKey(existing.uf) ||
     ext.cep.replace(/\D/g, "") !== existing.cep.replace(/\D/g, "") ||
-    ext.endereco.toUpperCase() !== existing.endereco.toUpperCase()
+    searchKey(ext.endereco) !== searchKey(existing.endereco)
   );
 }
 
@@ -485,11 +472,11 @@ export default function ImportarDeclaracoesWord({ destinatarios, onImported }: P
               : r
           )
         );
-      } catch (e) {
+      } catch (error) {
         setRows((prev) =>
           prev.map((r) =>
             r.id === rowId
-              ? { ...r, status: "erro", errorMsg: "Não foi possível ler o arquivo Word.", edited: emptyExtracted() }
+              ? { ...r, status: "erro", errorMsg: error instanceof Error ? error.message : "Não foi possível ler o arquivo Word.", edited: emptyExtracted() }
               : r
           )
         );
@@ -530,23 +517,22 @@ export default function ImportarDeclaracoesWord({ destinatarios, onImported }: P
 
     setSaving(true);
     try {
-      const toUpsert = saveable.map((r) => ({
-        ...(r.existingId ? { id: r.existingId } : {}),
-        nome: r.edited.nome,
-        cpfCnpj: r.edited.cpfCnpj,
-        endereco: r.edited.endereco,
-        numero: r.edited.numero,
-        complemento: r.edited.complemento,
-        bairro: r.edited.bairro,
-        cidade: r.edited.cidade,
-        uf: r.edited.uf,
-        cep: r.edited.cep,
-        categorias: [] as string[],
-      }));
-
-      await db.upsertDestinatarios(toUpsert);
-      const updated = await db.fetchDestinatarios();
-      onImported(updated);
+      const toUpsert: RecipientImportRow[] = saveable.map(row => {
+        const { nome, ...optional } = row.edited;
+        if (!row.existingId) return { ...row.edited, categorias: [] };
+        const changes = Object.fromEntries(
+          (Object.keys(optional) as (keyof typeof optional)[]).filter(field =>
+            optional[field].trim() || optional[field] !== row.extracted?.[field]
+          ).map(field => [field, optional[field]])
+        );
+        const existing = destinatarios.find(d => d.id === row.existingId);
+        const preservedName = existing && nome === row.extracted?.nome && searchKey(nome) === searchKey(existing.nome)
+          ? existing.nome
+          : nome;
+        return { ...changes, id: row.existingId, nome: preservedName };
+      });
+      const savedRecipients = await db.upsertDestinatarios(toUpsert);
+      onImported(savedRecipients);
 
       setRows((prev) =>
         prev.map((r) =>
@@ -694,6 +680,7 @@ export default function ImportarDeclaracoesWord({ destinatarios, onImported }: P
                             <input
                               type="text"
                               value={row.edited[f]}
+                              placeholder={EMPTY_RECIPIENT_FIELD}
                               onChange={(e) => editRow(row.id, f, e.target.value)}
                               disabled={row.status === "existente"}
                               className="w-full min-w-[80px] border border-transparent rounded px-2 py-1 text-xs text-[#1E293B] bg-transparent focus:outline-none focus:border-[#1A3A6B] focus:bg-white disabled:text-[#94A3B8] transition-colors"

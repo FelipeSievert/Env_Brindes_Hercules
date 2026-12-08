@@ -3,11 +3,16 @@ import { useAuth } from "../auth/AuthGate";
 import { useState, useRef, KeyboardEvent } from "react";
 import { Search, Plus, Upload, Edit2, Trash2, Eye, X, Save, AlertCircle, Tag, CheckSquare, Square, Tags } from "lucide-react";
 import { Destinatario } from "../types";
+import {
+  EMPTY_RECIPIENT_FIELD, changedRecipientFields, listRecipientCategories, recipientAddress, recipientCategories,
+  recipientDocument, recipientMatchesSearch, recipientPostalCode, recipientText, recipientUf,
+} from "../lib/recipient";
+import { parseRecipientCategories, readRecipientFile } from "../lib/recipientImport";
 
 interface Props {
   destinatarios: Destinatario[];
   onAdd: (d: Omit<Destinatario, "id">) => Promise<void>;
-  onEdit: (d: Destinatario) => Promise<void>;
+  onEdit: (id: string, changes: Partial<Destinatario>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onImport: (rows: Omit<Destinatario, "id">[]) => Promise<void>;
 }
@@ -25,16 +30,9 @@ const emptyForm = (): Omit<Destinatario, "id"> => ({
   categorias: [],
 });
 
-function parseCatRaw(raw: string): string[] {
-  return raw
-    .split(/[,;|\n]/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-}
-
 function CategoriaBadge({ cat, onRemove }: { cat: string; onRemove?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EEF2F7] text-[#1A3A6B] text-[11px] font-['Inter'] font-500 border border-[#C7D4E8]">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EEF2F7] text-[#1A3A6B] text-[11px] font-['Inter',sans-serif] font-500 border border-[#C7D4E8]">
       {cat}
       {onRemove && (
         <button type="button" onClick={onRemove} className="hover:text-[#D42B1E] transition-colors ml-0.5">
@@ -43,6 +41,12 @@ function CategoriaBadge({ cat, onRemove }: { cat: string; onRemove?: () => void 
       )}
     </span>
   );
+}
+
+function RecipientCategories({ categories }: { categories: string[] }) {
+  const labels = recipientCategories(categories);
+  if (!labels.length) return <span className="text-sm text-[#64748B]">{EMPTY_RECIPIENT_FIELD}</span>;
+  return <div className="flex flex-wrap gap-1">{labels.map(label => <CategoriaBadge key={label} cat={label} />)}</div>;
 }
 
 function CatTagInput({
@@ -74,7 +78,7 @@ function CatTagInput({
       onPaste={handlePaste}
       onBlur={() => onCommit(value)}
       placeholder={placeholder}
-      className="flex-1 min-w-[160px] text-sm font-['Inter'] text-[#1E293B] outline-none bg-transparent placeholder:text-[#CBD5E1]"
+      className="flex-1 min-w-[160px] text-sm font-['Inter',sans-serif] text-[#1E293B] outline-none bg-transparent placeholder:text-[#CBD5E1]"
     />
   );
 }
@@ -112,19 +116,12 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
-  const allCategorias = Array.from(
-    new Set(destinatarios.flatMap((d) => d.categorias ?? []))
-  ).sort();
-
-  const filtered = destinatarios.filter((d) => {
-    const q = search.toLowerCase();
-    const matchSearch =
-      d.nome.toLowerCase().includes(q) ||
-      (d.cpfCnpj ?? "").includes(q) ||
-      (d.cidade ?? "").toLowerCase().includes(q);
-    const matchCat = !filterCategoria || (d.categorias ?? []).includes(filterCategoria);
-    return matchSearch && matchCat && (!onlyMine || d.createdBy === user.id);
-  });
+  const allCategorias = listRecipientCategories(destinatarios);
+  const activeCategory = allCategorias.includes(filterCategoria) ? filterCategoria : "";
+  const filtered = destinatarios.filter(d =>
+    recipientMatchesSearch(d, search) && (!activeCategory || recipientCategories(d.categorias).includes(activeCategory))
+      && (!onlyMine || d.createdBy === user.id)
+  );
 
   // ── Form helpers ─────────────────────────────────────────────────────────────
 
@@ -145,14 +142,13 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
   }
 
   function commitFormCats(raw: string) {
-    const novos = parseCatRaw(raw);
+    const novos = parseRecipientCategories(raw);
     if (!novos.length) return;
     setForm((f) => {
       const ex = f.categorias ?? [];
-      return { ...f, categorias: [...ex, ...novos.filter((n) => !ex.includes(n))] };
+      return { ...f, categorias: [...new Set([...ex, ...novos])] };
     });
     setCatInput("");
-    catInputRef.current?.focus();
   }
 
   function removeFormCat(cat: string) {
@@ -170,8 +166,13 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
     setSaving(true);
     setFormError(null);
     try {
-      if (editing) await onEdit({ ...form, id: editing.id });
-      else await onAdd(form);
+      const draft = { ...form, categorias: [...new Set([...form.categorias, ...parseRecipientCategories(catInput)])] };
+      if (editing) {
+        const changes = changedRecipientFields(draft, editing);
+        if (Object.keys(changes).length) await onEdit(editing.id, changes);
+      } else {
+        await onAdd(draft);
+      }
       setShowForm(false);
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Erro ao salvar.");
@@ -196,27 +197,30 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
   }
 
   function toggleSelectAll() {
-    if (selectedIds.size === filtered.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filtered.map((d) => d.id)));
-    }
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      for (const { id } of filtered) {
+        if (allFilteredSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
   }
 
   function toggleSelect(id: string) {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
 
   function commitBulkCats(raw: string) {
-    const novos = parseCatRaw(raw);
+    const novos = parseRecipientCategories(raw);
     if (!novos.length) return;
     setBulkPendingCats((prev) => [...prev, ...novos.filter((n) => !prev.includes(n))]);
     setBulkCatInput("");
-    bulkInputRef.current?.focus();
   }
 
   function removeBulkPendingCat(cat: string) {
@@ -233,7 +237,7 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
         targets.map((d) => {
           const base = bulkMode2 === "replace" ? [] : (d.categorias ?? []);
           const merged = [...base, ...bulkPendingCats.filter((c) => !base.includes(c))];
-          return onEdit({ ...d, categorias: merged });
+          return onEdit(d.id, { categorias: merged });
         })
       );
       setSelectedIds(new Set());
@@ -247,63 +251,22 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
     }
   }
 
-  // ── CSV Import ────────────────────────────────────────────────────────────────
-
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     setImportError(null);
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const text = ev.target?.result as string;
-        const lines = text.split(/\r?\n/).filter((l) => l.trim());
-        if (lines.length < 2) throw new Error("Arquivo sem dados.");
-        const headers = lines[0].split(/[,;]/).map((h) => h.trim().toLowerCase());
-        const colMap: Record<string, number> = {};
-        const aliases: Record<string, string[]> = {
-          nome: ["nome", "name", "razao social", "razão social"],
-          cpfCnpj: ["cpf", "cnpj", "cpf/cnpj", "cpf_cnpj", "documento"],
-          cep: ["cep"],
-          endereco: ["endereco", "endereço", "address", "rua", "logradouro"],
-          numero: ["numero", "número", "num", "nº"],
-          complemento: ["complemento", "comp"],
-          bairro: ["bairro", "district"],
-          cidade: ["cidade", "city"],
-          uf: ["uf", "estado", "state"],
-          categorias: ["categorias", "categoria", "category", "tipo"],
-        };
-        for (const [field, names] of Object.entries(aliases)) {
-          for (const name of names) {
-            const idx = headers.indexOf(name);
-            if (idx !== -1) { colMap[field] = idx; break; }
-          }
-        }
-        if (colMap["nome"] === undefined) throw new Error('Coluna "nome" não encontrada.');
-        const rows: Omit<Destinatario, "id">[] = lines.slice(1).map((line) => {
-          const cols = line.split(/[,;]/);
-          const get = (field: string) => cols[colMap[field] ?? -1]?.trim() ?? "";
-          const catRaw = get("categorias");
-          const categorias = catRaw ? catRaw.split("|").map((c) => c.trim()).filter(Boolean) : [];
-          return {
-            nome: get("nome"), cpfCnpj: get("cpfCnpj"), cep: get("cep"),
-            endereco: get("endereco"), numero: get("numero"), complemento: get("complemento"),
-            bairro: get("bairro"), cidade: get("cidade"), uf: get("uf"), categorias,
-          };
-        }).filter((r) => r.nome);
-        if (rows.length === 0) throw new Error("Nenhum registro válido encontrado.");
-        setImportPreview(rows);
-      } catch (err) {
-        setImportError(err instanceof Error ? err.message : "Erro ao processar arquivo.");
-      }
-    };
-    reader.readAsText(file, "utf-8");
-    e.target.value = "";
+    try {
+      setImportPreview(await readRecipientFile(file));
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "Erro ao processar arquivo.");
+    }
   }
 
   async function confirmImport() {
     if (!importPreview) return;
     setImporting(true);
+    setImportError(null);
     try { await onImport(importPreview); setImportPreview(null); }
     catch (e) { setImportError(e instanceof Error ? e.message : "Erro ao importar."); }
     finally { setImporting(false); }
@@ -311,12 +274,12 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
 
   const renderField = ({ label, field, half }: { label: string; field: keyof Omit<Destinatario, "id" | "categorias">; half?: boolean }) => (
     <div className={half ? "col-span-1" : "col-span-2"}>
-      <label htmlFor={`dest-${field}`} className="block text-[11px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B] mb-1">{label}</label>
+      <label htmlFor={`dest-${field}`} className="block text-[11px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B] mb-1">{label}</label>
       <input
         id={`dest-${field}`}
         value={(form[field] as string) ?? ""}
         onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.value }))}
-        className="w-full border border-[#DDE3EC] rounded px-3 py-2 text-sm font-['Inter'] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1A3A6B]/30 focus:border-[#1A3A6B]"
+        className="w-full border border-[#DDE3EC] rounded px-3 py-2 text-sm font-['Inter',sans-serif] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1A3A6B]/30 focus:border-[#1A3A6B]"
       />
     </div>
   );
@@ -327,15 +290,16 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
   return (
     <div className="p-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-['Outfit'] font-700 text-[#1E293B]">Destinatários</h1>
-          <p className="text-sm text-[#64748B] mt-0.5">{destinatarios.length} cadastrados</p>
+          <h1 className="text-2xl font-['Outfit',sans-serif] font-700 text-[#1E293B]">Destinatários</h1>
+          <p className="text-sm text-[#64748B] mt-0.5">{destinatarios.length} cadastrados
+            {(search.trim() || activeCategory || onlyMine) && <> · {filtered.length} encontrados</>}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={toggleBulkMode}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded text-sm font-['Inter'] font-500 border transition-colors ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded text-sm font-['Inter',sans-serif] font-500 border transition-colors ${
               bulkMode
                 ? "bg-[#1A3A6B] text-white border-[#1A3A6B]"
                 : "bg-white border-[#DDE3EC] text-[#1E293B] hover:bg-[#F1F4F8]"
@@ -346,21 +310,21 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
           </button>
           <button
             onClick={openNew}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#1A3A6B] text-white rounded text-sm font-['Inter'] font-500 hover:bg-[#15305a] transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#1A3A6B] text-white rounded text-sm font-['Inter',sans-serif] font-500 hover:bg-[#15305a] transition-colors"
           >
             <Plus size={16} />
             Novo Destinatário
           </button>
-          <label className="flex items-center gap-2 px-4 py-2.5 bg-white border border-[#DDE3EC] text-[#1E293B] rounded text-sm font-['Inter'] font-500 hover:bg-[#F1F4F8] transition-colors cursor-pointer">
+          <label className="flex items-center gap-2 px-4 py-2.5 bg-white border border-[#DDE3EC] text-[#1E293B] rounded text-sm font-['Inter',sans-serif] font-500 hover:bg-[#F1F4F8] focus-within:ring-2 focus-within:ring-[#1A3A6B] transition-colors cursor-pointer">
             <Upload size={16} />
-            Importar CSV/Excel
-            <input type="file" accept=".csv,.txt" className="hidden" onChange={handleFileChange} />
+            Importar CSV/Excel (.xlsx)
+            <input type="file" accept=".csv,.txt,.xlsx" aria-label="Importar CSV/Excel" className="sr-only" onChange={handleFileChange} />
           </label>
         </div>
       </div>
 
-      {importError && (
-        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 font-['Inter']">
+      {importError && !importPreview && (
+        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 font-['Inter',sans-serif]">
           <AlertCircle size={15} />{importError}
         </div>
       )}
@@ -370,17 +334,17 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
         <div className="bg-[#F0F4FA] border border-[#C7D4E8] rounded-lg p-4 space-y-4">
           <div className="flex items-center gap-2">
             <Tags size={16} className="text-[#1A3A6B]" />
-            <span className="font-['Outfit'] font-600 text-[#1A3A6B] text-sm">
+            <span className="font-['Outfit',sans-serif] font-600 text-[#1A3A6B] text-sm">
               Aplicar categorias em massa
             </span>
-            <span className="ml-auto text-xs font-['Inter'] text-[#64748B]">
+            <span className="ml-auto text-xs font-['Inter',sans-serif] text-[#64748B]">
               {selectedIds.size} destinatário{selectedIds.size !== 1 ? "s" : ""} selecionado{selectedIds.size !== 1 ? "s" : ""}
             </span>
           </div>
 
           {/* Categories to apply */}
           <div>
-            <p className="text-[11px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B] mb-1.5">
+            <p className="text-[11px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B] mb-1.5">
               Categorias a aplicar
             </p>
             <div
@@ -398,14 +362,14 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
                 inputRef={bulkInputRef}
               />
             </div>
-            <p className="text-[10px] text-[#94A3B8] font-['Inter'] mt-1">
+            <p className="text-[10px] text-[#94A3B8] font-['Inter',sans-serif] mt-1">
               Separe por vírgula ou cole uma lista para adicionar várias de uma vez.
             </p>
 
             {/* Quick-pick from existing */}
             {allCategorias.filter((c) => !bulkPendingCats.includes(c)).length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
-                <span className="text-[10px] text-[#94A3B8] font-['Inter'] self-center mr-1">Existentes:</span>
+                <span className="text-[10px] text-[#94A3B8] font-['Inter',sans-serif] self-center mr-1">Existentes:</span>
                 {allCategorias
                   .filter((c) => !bulkPendingCats.includes(c))
                   .map((c) => (
@@ -413,7 +377,7 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
                       key={c}
                       type="button"
                       onClick={() => setBulkPendingCats((prev) => [...prev, c])}
-                      className="px-2 py-0.5 rounded-full text-[11px] font-['Inter'] border border-dashed border-[#C7D4E8] text-[#64748B] hover:border-[#1A3A6B] hover:text-[#1A3A6B] transition-colors"
+                      className="px-2 py-0.5 rounded-full text-[11px] font-['Inter',sans-serif] border border-dashed border-[#C7D4E8] text-[#64748B] hover:border-[#1A3A6B] hover:text-[#1A3A6B] transition-colors"
                     >
                       + {c}
                     </button>
@@ -424,13 +388,13 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
 
           {/* Mode toggle */}
           <div className="flex items-center gap-4">
-            <span className="text-[11px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B]">Modo:</span>
+            <span className="text-[11px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B]">Modo:</span>
             {(["add", "replace"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setBulkMode2(m)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-['Inter'] font-500 border transition-colors ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-['Inter',sans-serif] font-500 border transition-colors ${
                   bulkMode2 === m
                     ? "bg-[#1A3A6B] text-white border-[#1A3A6B]"
                     : "bg-white text-[#64748B] border-[#DDE3EC] hover:border-[#1A3A6B]"
@@ -442,19 +406,19 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
           </div>
 
           {bulkError && (
-            <p className="text-sm text-red-600 font-['Inter'] flex items-center gap-1.5">
+            <p className="text-sm text-red-600 font-['Inter',sans-serif] flex items-center gap-1.5">
               <AlertCircle size={14} />{bulkError}
             </p>
           )}
 
           <div className="flex items-center justify-between pt-1">
-            <p className="text-xs text-[#64748B] font-['Inter']">
+            <p className="text-xs text-[#64748B] font-['Inter',sans-serif]">
               Marque os destinatários na tabela abaixo e clique em Aplicar.
             </p>
             <button
               onClick={applyBulkCats}
               disabled={!someSelected || !bulkPendingCats.length || bulkSaving}
-              className="flex items-center gap-2 px-5 py-2 bg-[#1A3A6B] text-white rounded text-sm font-['Inter'] font-500 hover:bg-[#15305a] disabled:opacity-40 transition-colors"
+              className="flex items-center gap-2 px-5 py-2 bg-[#1A3A6B] text-white rounded text-sm font-['Inter',sans-serif] font-500 hover:bg-[#15305a] disabled:opacity-40 transition-colors"
             >
               <Save size={14} />
               {bulkSaving
@@ -466,23 +430,25 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
       )}
 
       {/* Search + category filter */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap">
         <MyRecordsFilter value={onlyMine} onChange={setOnlyMine} />
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-[220px]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
           <input
+            aria-label="Pesquisar destinatários"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Pesquisar por nome, CPF, CNPJ ou cidade..."
-            className="w-full pl-9 pr-4 py-2.5 border border-[#DDE3EC] rounded text-sm font-['Inter'] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1A3A6B]/30 focus:border-[#1A3A6B] bg-white"
+            className="w-full pl-9 pr-4 py-2.5 border border-[#DDE3EC] rounded text-sm font-['Inter',sans-serif] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1A3A6B]/30 focus:border-[#1A3A6B] bg-white"
           />
         </div>
         <div className="relative">
           <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
           <select
-            value={filterCategoria}
+            aria-label="Filtrar por categoria"
+            value={activeCategory}
             onChange={(e) => setFilterCategoria(e.target.value)}
-            className="pl-8 pr-8 py-2.5 border border-[#DDE3EC] rounded text-sm font-['Inter'] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1A3A6B]/30 focus:border-[#1A3A6B] bg-white appearance-none min-w-[180px]"
+            className="pl-8 pr-8 py-2.5 border border-[#DDE3EC] rounded text-sm font-['Inter',sans-serif] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1A3A6B]/30 focus:border-[#1A3A6B] bg-white appearance-none min-w-[180px]"
           >
             <option value="">Todas as categorias</option>
             {allCategorias.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -492,12 +458,12 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
 
       {/* Table */}
       <div className="bg-white rounded-[6px] border border-[#DDE3EC] overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full [&_td]:align-middle">
           <thead>
             <tr className="border-b border-[#DDE3EC] bg-[#F8FAFC]">
               {bulkMode && (
                 <th className="px-4 py-3 w-10">
-                  <button onClick={toggleSelectAll} className="text-[#64748B] hover:text-[#1A3A6B] transition-colors">
+                  <button onClick={toggleSelectAll} disabled={!filtered.length} aria-label="Selecionar ou desmarcar resultados visíveis" className="text-[#64748B] hover:text-[#1A3A6B] transition-colors">
                     {allFilteredSelected
                       ? <CheckSquare size={16} className="text-[#1A3A6B]" />
                       : <Square size={16} />}
@@ -505,7 +471,7 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
                 </th>
               )}
               {["Nome", "Categorias", "CPF/CNPJ", "Endereço", "Cidade", "UF", "CEP", "Cadastrado por", "Ações"].map((h) => (
-                <th key={h} className="px-5 py-3 text-left text-[10px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B]">
+                <th key={h} scope="col" aria-sort={h === "Nome" ? "ascending" : undefined} className={`px-5 py-3 whitespace-nowrap text-[10px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B] ${h === "Ações" ? "text-center" : "text-left"}`}>
                   {h}
                 </th>
               ))}
@@ -535,22 +501,16 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
                         : <Square size={16} className="text-[#CBD5E1]" />}
                     </td>
                   )}
-                  <td className="px-5 py-3.5 text-sm text-[#1E293B] font-['Inter'] font-500">{d.nome}</td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex flex-wrap gap-1">
-                      {(d.categorias ?? []).length > 0
-                        ? (d.categorias ?? []).map((c) => <CategoriaBadge key={c} cat={c} />)
-                        : <span className="text-[#CBD5E1] text-xs font-['Inter']">—</span>}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-sm font-['JetBrains_Mono',monospace] text-[#64748B]">{d.cpfCnpj}</td>
-                  <td className="px-5 py-3.5 text-sm text-[#64748B] font-['Inter']">{d.endereco}, {d.numero}</td>
-                  <td className="px-5 py-3.5 text-sm text-[#64748B] font-['Inter']">{d.cidade}</td>
-                  <td className="px-5 py-3.5 text-sm font-['JetBrains_Mono',monospace] text-[#64748B]">{d.uf}</td>
-                  <td className="px-5 py-3.5 text-sm font-['JetBrains_Mono',monospace] text-[#64748B]">{d.cep}</td>
+                  <td className="px-5 py-3.5 min-w-[170px] text-sm text-[#1E293B] font-['Inter',sans-serif] font-500">{recipientText(d.nome)}</td>
+                  <td className="px-5 py-3.5"><RecipientCategories categories={d.categorias} /></td>
+                  <td className="px-5 py-3.5 whitespace-nowrap text-sm font-['JetBrains_Mono',monospace] text-[#64748B]">{recipientDocument(d.cpfCnpj)}</td>
+                  <td className="px-5 py-3.5 min-w-[150px] text-sm text-[#64748B] font-['Inter',sans-serif]">{recipientAddress(d.endereco, d.numero, d.complemento)}</td>
+                  <td className="px-5 py-3.5 min-w-[105px] text-sm text-[#64748B] font-['Inter',sans-serif]">{recipientText(d.cidade)}</td>
+                  <td className="px-5 py-3.5 whitespace-nowrap text-sm font-['JetBrains_Mono',monospace] text-[#64748B]">{recipientUf(d.uf)}</td>
+                  <td className="px-5 py-3.5 whitespace-nowrap text-sm font-['JetBrains_Mono',monospace] text-[#64748B]">{recipientPostalCode(d.cep)}</td>
                   <td className="px-5 py-3.5"><AuthorInfo record={d} /></td>
                   <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-center gap-2">
                       <button onClick={() => setViewing(d)} className="p-1.5 rounded hover:bg-[#EEF2F7] text-[#64748B] hover:text-[#1A3A6B] transition-colors" title="Visualizar"><Eye size={15} /></button>
                       <button onClick={() => openEdit(d)} className="p-1.5 rounded hover:bg-[#EEF2F7] text-[#64748B] hover:text-[#1A3A6B] transition-colors" title="Editar"><Edit2 size={15} /></button>
                       <button onClick={() => handleDelete(d.id)} className="p-1.5 rounded hover:bg-red-50 text-[#64748B] hover:text-[#D42B1E] transition-colors" title="Excluir"><Trash2 size={15} /></button>
@@ -561,7 +521,7 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={bulkMode ? 10 : 9} className="px-5 py-10 text-center text-sm text-[#64748B] font-['Inter']">
+                <td colSpan={bulkMode ? 10 : 9} className="px-5 py-10 text-center text-sm text-[#64748B] font-['Inter',sans-serif]">
                   Nenhum destinatário encontrado.
                 </td>
               </tr>
@@ -575,7 +535,7 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-[6px] border border-[#DDE3EC] w-full max-w-xl shadow-xl max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#DDE3EC]">
-              <h2 className="font-['Outfit'] font-600 text-[#1E293B]">{editing ? "Editar Destinatário" : "Novo Destinatário"}</h2>
+              <h2 className="font-['Outfit',sans-serif] font-600 text-[#1E293B]">{editing ? "Editar Destinatário" : "Novo Destinatário"}</h2>
               <button onClick={() => setShowForm(false)} className="text-[#64748B] hover:text-[#1E293B]"><X size={18} /></button>
             </div>
             <div className="p-6 grid grid-cols-2 gap-4 overflow-y-auto">
@@ -590,13 +550,13 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
               {renderField({ label: "Estado (UF)", field: "uf", half: true })}
 
               <div className="col-span-2">
-                <label className="block text-[11px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B] mb-1">Categorias</label>
+                <label className="block text-[11px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B] mb-1">Categorias</label>
                 <div
                   className="min-h-[40px] flex flex-wrap gap-1.5 items-center border border-[#DDE3EC] rounded px-3 py-2 focus-within:ring-2 focus-within:ring-[#1A3A6B]/30 focus-within:border-[#1A3A6B] cursor-text"
                   onClick={() => catInputRef.current?.focus()}
                 >
                   {(form.categorias ?? []).map((cat) => (
-                    <CategoriaBadge key={cat} cat={cat} onRemove={() => removeFormCat(cat)} />
+                    <CategoriaBadge key={cat} cat={recipientText(cat)} onRemove={() => removeFormCat(cat)} />
                   ))}
                   <input
                     ref={catInputRef}
@@ -612,15 +572,15 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
                     }}
                     onBlur={() => commitFormCats(catInput)}
                     placeholder={(form.categorias ?? []).length === 0 ? "Ex: Representante, Cliente VIP..." : ""}
-                    className="flex-1 min-w-[140px] text-sm font-['Inter'] text-[#1E293B] outline-none bg-transparent placeholder:text-[#CBD5E1]"
+                    className="flex-1 min-w-[140px] text-sm font-['Inter',sans-serif] text-[#1E293B] outline-none bg-transparent placeholder:text-[#CBD5E1]"
                   />
                 </div>
-                <p className="text-[10px] text-[#94A3B8] font-['Inter'] mt-1">
+                <p className="text-[10px] text-[#94A3B8] font-['Inter',sans-serif] mt-1">
                   Separe por vírgula para adicionar várias de uma vez. Cole uma lista ou pressione Enter. Backspace remove a última.
                 </p>
                 {allCategorias.filter((c) => !(form.categorias ?? []).includes(c)).length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">
-                    <span className="text-[10px] text-[#94A3B8] font-['Inter'] self-center mr-1">Existentes:</span>
+                    <span className="text-[10px] text-[#94A3B8] font-['Inter',sans-serif] self-center mr-1">Existentes:</span>
                     {allCategorias
                       .filter((c) => !(form.categorias ?? []).includes(c))
                       .map((c) => (
@@ -628,7 +588,7 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
                           key={c}
                           type="button"
                           onClick={() => setForm((f) => ({ ...f, categorias: [...(f.categorias ?? []), c] }))}
-                          className="px-2 py-0.5 rounded-full text-[11px] font-['Inter'] border border-dashed border-[#C7D4E8] text-[#64748B] hover:border-[#1A3A6B] hover:text-[#1A3A6B] transition-colors"
+                          className="px-2 py-0.5 rounded-full text-[11px] font-['Inter',sans-serif] border border-dashed border-[#C7D4E8] text-[#64748B] hover:border-[#1A3A6B] hover:text-[#1A3A6B] transition-colors"
                         >
                           + {c}
                         </button>
@@ -637,13 +597,13 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
                 )}
               </div>
             </div>
-            {formError && <p className="px-6 pb-2 text-sm text-red-600 font-['Inter']">{formError}</p>}
+            {formError && <p className="px-6 pb-2 text-sm text-red-600 font-['Inter',sans-serif]">{formError}</p>}
             <div className="px-6 py-4 border-t border-[#DDE3EC] flex justify-end gap-2 shrink-0">
-              <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm font-['Inter'] font-500 text-[#64748B]">Cancelar</button>
+              <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm font-['Inter',sans-serif] font-500 text-[#64748B]">Cancelar</button>
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex items-center gap-2 px-5 py-2 bg-[#1A3A6B] text-white rounded text-sm font-['Inter'] font-500 hover:bg-[#15305a] disabled:opacity-50 transition-colors"
+                className="flex items-center gap-2 px-5 py-2 bg-[#1A3A6B] text-white rounded text-sm font-['Inter',sans-serif] font-500 hover:bg-[#15305a] disabled:opacity-50 transition-colors"
               >
                 <Save size={15} />
                 {saving ? "Salvando..." : "Salvar Destinatário"}
@@ -658,41 +618,43 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-[6px] border border-[#DDE3EC] w-full max-w-2xl shadow-xl max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#DDE3EC]">
-              <h2 className="font-['Outfit'] font-600 text-[#1E293B]">Prévia da Importação ({importPreview.length} registros)</h2>
-              <button onClick={() => setImportPreview(null)}><X size={18} className="text-[#64748B]" /></button>
+              <h2 className="font-['Outfit',sans-serif] font-600 text-[#1E293B]">Prévia da Importação ({importPreview.length} {importPreview.length === 1 ? "registro" : "registros"})</h2>
+              <button disabled={importing} onClick={() => setImportPreview(null)} aria-label="Fechar prévia"><X size={18} className="text-[#64748B]" /></button>
             </div>
             <div className="overflow-auto flex-1">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-[#F8FAFC] border-b border-[#DDE3EC]">
-                    {["Nome","CPF/CNPJ","Endereço","Cidade","UF","Categorias"].map(h => (
-                      <th key={h} className="px-4 py-2 text-left text-[10px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B]">{h}</th>
+                    {["Nome","CPF/CNPJ","Endereço","Cidade","UF","CEP","Categorias"].map(h => (
+                      <th key={h} className="px-4 py-2 text-left text-[10px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B]">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {importPreview.slice(0, 50).map((r, i) => (
                     <tr key={i} className="border-b border-[#DDE3EC]/50">
-                      <td className="px-4 py-2 font-['Inter'] text-[#1E293B]">{r.nome}</td>
-                      <td className="px-4 py-2 font-['JetBrains_Mono',monospace] text-[#64748B]">{r.cpfCnpj}</td>
-                      <td className="px-4 py-2 text-[#64748B]">{r.endereco}</td>
-                      <td className="px-4 py-2 text-[#64748B]">{r.cidade}</td>
-                      <td className="px-4 py-2 text-[#64748B]">{r.uf}</td>
-                      <td className="px-4 py-2"><div className="flex flex-wrap gap-1">{(r.categorias ?? []).map((c) => <CategoriaBadge key={c} cat={c} />)}</div></td>
+                      <td className="px-4 py-2 font-['Inter',sans-serif] text-[#1E293B]">{recipientText(r.nome)}</td>
+                      <td className="px-4 py-2 font-['JetBrains_Mono',monospace] text-[#64748B]">{recipientDocument(r.cpfCnpj)}</td>
+                      <td className="px-4 py-2 text-[#64748B]">{recipientAddress(r.endereco, r.numero, r.complemento)}</td>
+                      <td className="px-4 py-2 text-[#64748B]">{recipientText(r.cidade)}</td>
+                      <td className="px-4 py-2 text-[#64748B]">{recipientUf(r.uf)}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-[#64748B]">{recipientPostalCode(r.cep)}</td>
+                      <td className="px-4 py-2"><RecipientCategories categories={r.categorias} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {importPreview.length > 50 && <p className="px-4 py-2 text-xs text-[#64748B] font-['Inter']">... e mais {importPreview.length - 50} registros</p>}
+              {importPreview.length > 50 && <p className="px-4 py-2 text-xs text-[#64748B] font-['Inter',sans-serif]">... e mais {importPreview.length - 50} registros</p>}
             </div>
+            {importError && <p role="alert" className="px-6 py-2 text-sm text-red-700">{importError}</p>}
             <div className="px-6 py-4 border-t border-[#DDE3EC] flex justify-end gap-2">
-              <button onClick={() => setImportPreview(null)} className="px-4 py-2 text-sm font-['Inter'] text-[#64748B]">Cancelar</button>
+              <button disabled={importing} onClick={() => setImportPreview(null)} className="px-4 py-2 text-sm font-['Inter',sans-serif] text-[#64748B]">Cancelar</button>
               <button
                 onClick={confirmImport}
                 disabled={importing}
-                className="flex items-center gap-2 px-5 py-2 bg-[#1A3A6B] text-white rounded text-sm font-['Inter'] font-500 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2 bg-[#1A3A6B] text-white rounded text-sm font-['Inter',sans-serif] font-500 disabled:opacity-50"
               >
-                {importing ? "Importando..." : `Importar ${importPreview.length} registros`}
+                {importing ? "Importando..." : `Importar ${importPreview.length} ${importPreview.length === 1 ? "registro" : "registros"}`}
               </button>
             </div>
           </div>
@@ -704,32 +666,28 @@ export default function Destinatarios({ destinatarios, onAdd, onEdit, onDelete, 
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-[6px] border border-[#DDE3EC] w-full max-w-md shadow-xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#DDE3EC]">
-              <h2 className="font-['Outfit'] font-600 text-[#1E293B]">Dados do Destinatário</h2>
+              <h2 className="font-['Outfit',sans-serif] font-600 text-[#1E293B]">Dados do Destinatário</h2>
               <button onClick={() => setViewing(null)}><X size={18} className="text-[#64748B]" /></button>
             </div>
             <div className="p-6 space-y-3">
               <div><p className="text-xs text-[#64748B] mb-1">Cadastrado por</p><AuthorInfo record={viewing} /></div>
               {[
                 ["Nome", viewing.nome],
-                ["CPF/CNPJ", viewing.cpfCnpj],
-                ["Endereço", `${viewing.endereco}, ${viewing.numero}${viewing.complemento ? ` – ${viewing.complemento}` : ""}`],
+                ["CPF/CNPJ", recipientDocument(viewing.cpfCnpj)],
+                ["Endereço", recipientAddress(viewing.endereco, viewing.numero, viewing.complemento)],
                 ["Bairro", viewing.bairro],
                 ["Cidade", viewing.cidade],
-                ["UF", viewing.uf],
-                ["CEP", viewing.cep],
+                ["UF", recipientUf(viewing.uf)],
+                ["CEP", recipientPostalCode(viewing.cep)],
               ].map(([label, value]) => (
                 <div key={label}>
-                  <p className="text-[10px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B]">{label}</p>
-                  <p className="text-sm text-[#1E293B] font-['Inter'] mt-0.5">{value}</p>
+                  <p className="text-[10px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B]">{label}</p>
+                  <p className="text-sm text-[#1E293B] font-['Inter',sans-serif] mt-0.5">{recipientText(value)}</p>
                 </div>
               ))}
               <div>
-                <p className="text-[10px] font-['Inter'] font-600 uppercase tracking-[0.08em] text-[#64748B]">Categorias</p>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  {(viewing.categorias ?? []).length > 0
-                    ? (viewing.categorias ?? []).map((c) => <CategoriaBadge key={c} cat={c} />)
-                    : <span className="text-sm text-[#94A3B8] font-['Inter']">Nenhuma</span>}
-                </div>
+                <p className="text-[10px] font-['Inter',sans-serif] font-600 uppercase tracking-[0.08em] text-[#64748B]">Categorias</p>
+                <div className="mt-1"><RecipientCategories categories={viewing.categorias} /></div>
               </div>
             </div>
           </div>

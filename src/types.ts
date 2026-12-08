@@ -18,6 +18,7 @@ export interface Authorship {
   updatedBy?: string;
   updatedByName?: string;
   updatedAt?: string;
+  lastEditedAt?: string | null;
 }
 
 export interface Destinatario extends Authorship {

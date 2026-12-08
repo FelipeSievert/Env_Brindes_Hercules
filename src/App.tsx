@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Page, Destinatario, Brinde, Declaracao, Configuracoes, Notificacao } from "./types";
 import { defaultConfig } from "./data/mockData";
 import * as db from "./lib/db";
+import { mergeRecipients } from "./lib/recipient";
 import Sidebar from "./components/Sidebar";
 import Responsaveis from "./components/Responsaveis";
 import Dashboard from "./components/Dashboard";
@@ -71,7 +72,7 @@ export default function App() {
     if (p !== "declaracao-preview") setPreviewDec(null);
   }
 
-  function handleNavigateToDeclaracao(declaracaoId: string) {
+  function handleNavigateToDeclaracao() {
     setPage("declaracoes");
     setPreviewDec(null);
   }
@@ -84,7 +85,7 @@ export default function App() {
       const [updated, allDeclarations] = await Promise.all([db.fetchBrindes(), db.fetchDeclaracoes()]);
       setBrindes(updated);
       setDeclaracoes(allDeclarations);
-    } catch (_) {}
+    } catch {}
   }
 
   function handleViewDeclaracao(dec: Declaracao) {
@@ -105,7 +106,7 @@ export default function App() {
     try {
       const saved = await db.insertDeclaracao(copy);
       setDeclaracoes((prev) => [saved, ...prev]);
-      try { setBrindes(await db.fetchBrindes()); } catch (_) {}
+      try { setBrindes(await db.fetchBrindes()); } catch {}
     } catch (e) {
       alert(e instanceof Error ? e.message : "Erro ao duplicar declaração.");
     }
@@ -194,20 +195,19 @@ export default function App() {
             destinatarios={destinatarios}
             onAdd={async (d) => {
               const saved = await db.insertDestinatario(d);
-              setDestinatarios((prev) => [saved, ...prev]);
+              setDestinatarios((prev) => mergeRecipients(prev, [saved]));
             }}
-            onEdit={async (d) => {
-              const saved = await db.updateDestinatario(d);
-              setDestinatarios((prev) => prev.map((x) => (x.id === d.id ? saved : x)));
+            onEdit={async (id, changes) => {
+              const saved = await db.updateDestinatario(id, changes);
+              setDestinatarios((prev) => mergeRecipients(prev, [saved]));
             }}
             onDelete={async (id) => {
               await db.deleteDestinatario(id);
               setDestinatarios((prev) => prev.filter((x) => x.id !== id));
             }}
             onImport={async (rows) => {
-              await db.upsertDestinatarios(rows);
-              const updated = await db.fetchDestinatarios();
-              setDestinatarios(updated);
+              const saved = await db.upsertDestinatarios(rows);
+              setDestinatarios((prev) => mergeRecipients(prev, saved));
             }}
           />
         )}
@@ -266,14 +266,14 @@ export default function App() {
               try {
                 const updated = await db.fetchBrindes();
                 setBrindes(updated);
-              } catch (_) {}
+              } catch {}
             }}
           />
         )}
         {page === "importar-word" && (
           <ImportarDeclaracoesWord
             destinatarios={destinatarios}
-            onImported={(updated) => setDestinatarios(updated)}
+            onImported={(saved) => setDestinatarios((prev) => mergeRecipients(prev, saved))}
           />
         )}
         {page === "usuarios" && (user.role === "master" || user.role === "admin") && <AdministrarUsuarios />}

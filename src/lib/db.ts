@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { mapAuthorship } from "./authorship";
-import { Destinatario, Brinde, Declaracao, Configuracoes, Notificacao, Responsavel, SaidaAvulsa } from "../types";
-import { toDbDestinatario, mapDestinatario, declarationRecipient } from "./recipient";
+import type { Destinatario, Brinde, Declaracao, Configuracoes, Notificacao, Responsavel, SaidaAvulsa } from "../types";
+import { toDbDestinatario, mapDestinatario, declarationRecipient, sortRecipients, type RecipientImportRow } from "./recipient";
 import { normalizeDeclarationStatus } from "./declarationStatus";
 
 async function withRetry<T>(fn: () => Promise<T>, retries = 3, delayMs = 1500): Promise<T> {
@@ -28,52 +28,50 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 3, delayMs = 1500): 
 // ─── DESTINATÁRIOS ────────────────────────────────────────────────────────────
 
 export async function fetchDestinatarios(): Promise<Destinatario[]> {
-  return withRetry(async () => {
-    const { data, error } = await supabase.from("destinatarios").select("*").order("nome");
-    if (error) throw new Error(error.message);
-    return (data ?? []).map(mapDestinatario);
-  });
+  const recipients: Destinatario[] = [];
+  const pageSize = 500;
+  let afterId: string | undefined;
+  for (;;) {
+    const page = await withRetry(async () => {
+      const query = supabase.from("destinatarios").select("*").order("id").limit(pageSize);
+      const { data, error } = await (afterId ? query.gt("id", afterId) : query);
+      if (error) throw new Error(error.message);
+      return (data ?? []).map(mapDestinatario);
+    });
+    if (page.length === 0) return sortRecipients(recipients);
+    recipients.push(...page);
+    afterId = page[page.length - 1].id;
+  }
 }
 
 export async function insertDestinatario(d: Omit<Destinatario, "id">): Promise<Destinatario> {
-  return withRetry(async () => {
-    const { data, error } = await supabase
-      .from("destinatarios").insert(toDbDestinatario(d)).select().single();
-    if (error) throw new Error(error.message);
-    return mapDestinatario(data);
-  });
+  const { data, error } = await supabase
+    .from("destinatarios").insert(toDbDestinatario(d)).select().single();
+  if (error) throw new Error(error.message);
+  return mapDestinatario(data);
 }
 
-export async function updateDestinatario(d: Destinatario): Promise<Destinatario> {
-  return withRetry(async () => {
-    const { data, error } = await supabase
-      .from("destinatarios").update(toDbDestinatario(d)).eq("id", d.id).select().single();
-    if (error) throw new Error(error.message);
-    return mapDestinatario(data);
-  });
+export async function updateDestinatario(id: string, changes: Partial<Destinatario>): Promise<Destinatario> {
+  const { data, error } = await supabase
+    .from("destinatarios").update(toDbDestinatario(changes)).eq("id", id).select().single();
+  if (error) throw new Error(error.message);
+  return mapDestinatario(data);
 }
 
 export async function deleteDestinatario(id: string): Promise<void> {
-  return withRetry(async () => {
-    const { error } = await supabase.from("destinatarios").delete().eq("id", id);
-    if (error) throw new Error(error.message);
-  });
+  const { data, error } = await supabase.from("destinatarios").delete().eq("id", id).select("id");
+  if (error?.code === "23503") throw new Error("Este destinatário está vinculado a uma declaração e não pode ser excluído.");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Destinatário não encontrado ou sem permissão para excluir.");
 }
 
-export async function upsertDestinatarios(
-  rows: (Omit<Destinatario, "id"> & { id?: string })[]
-): Promise<void> {
-  const toInsert = rows.filter((r) => !r.id);
-  const toUpdate = rows.filter((r) => !!r.id) as Destinatario[];
-  await Promise.all([
-    toInsert.length > 0
-      ? withRetry(async () => {
-          const { error } = await supabase.from("destinatarios").insert(toInsert.map(toDbDestinatario));
-          if (error) throw new Error(error.message);
-        })
-      : Promise.resolve(),
-    ...toUpdate.map((d) => updateDestinatario(d)),
-  ]);
+export async function upsertDestinatarios(rows: RecipientImportRow[]): Promise<Destinatario[]> {
+  if (!rows.length) return [];
+  const { data, error } = await supabase.rpc("import_destinatarios", {
+    p_rows: rows.map(({ id, ...fields }) => ({ ...toDbDestinatario(fields), id })),
+  });
+  if (error) throw new Error(error.message);
+  return (data as Record<string, unknown>[]).map(mapDestinatario);
 }
 
 // ─── BRINDES / ESTOQUE ───────────────────────────────────────────────────────

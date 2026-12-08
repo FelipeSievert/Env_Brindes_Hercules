@@ -55,7 +55,8 @@ let moduleCount = 0;
 async function loadHandler(values = env) {
   let handler;
   globalThis.Deno = { env: { get: key => values[key] }, serve: value => { handler = value; } };
-  await import(`../supabase/functions/manage-users/index.ts?test=${moduleCount++}`);
+  moduleCount += 1;
+  await import(`../supabase/functions/manage-users/index.ts?test=${moduleCount}`);
   assert.equal(typeof handler, "function");
   return handler;
 }

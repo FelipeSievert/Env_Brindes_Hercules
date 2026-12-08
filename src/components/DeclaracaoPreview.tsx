@@ -1,3 +1,4 @@
+import { recipientAddress, recipientDocument, recipientPostalCode, recipientText, recipientUf } from "../lib/recipient";
 import { Printer, Download, Edit, ArrowLeft } from "lucide-react";
 import DeclarationSignature from "./DeclarationSignature";
 import { Declaracao, Configuracoes } from "../types";
@@ -258,7 +259,7 @@ function DeclaracaoA4({
               <PartyBox
                 title="R E M E T E N T E"
                 nome={r.nome}
-                endereco={`${r.endereco}, ${r.numero}`}
+                endereco={recipientAddress(r.endereco, r.numero)}
                 cidade={r.cidade}
                 uf={r.uf}
                 cep={r.cep}
@@ -272,13 +273,13 @@ function DeclaracaoA4({
             <td style={{ width: "51%", padding: 0 }}>
               <PartyBox
                 title="D E S T I N A T Á R I O"
-                nome={d.nome.toUpperCase()}
+                nome={recipientText(d.nome).toUpperCase()}
                 aosCuidados={d.aosCuidados}
-                endereco={`${d.endereco}, ${d.numero}${d.complemento ? ` – ${d.complemento}` : ""}`.toUpperCase()}
-                cidade={d.cidade.toUpperCase()}
-                uf={d.uf.toUpperCase()}
-                cep={d.cep}
-                doc={d.cpfCnpj}
+                endereco={recipientAddress(d.endereco, d.numero, d.complemento).toUpperCase()}
+                cidade={recipientText(d.cidade).toUpperCase()}
+                uf={recipientUf(d.uf)}
+                cep={recipientPostalCode(d.cep)}
+                doc={recipientDocument(d.cpfCnpj)}
               />
             </td>
           </tr>

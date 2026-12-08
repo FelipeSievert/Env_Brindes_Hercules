@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, beforeEach } from 'node:test';
 import { registerHooks } from 'node:module';
-registerHooks({resolve(s,c,n){if(s.startsWith('npm:'))s=s.slice(4).replace('@supabase/supabase-js@2.115.0','@supabase/supabase-js').replace('pdf-lib@1.17.1','pdf-lib');return n(s,c);}});
+registerHooks({resolve(s,c,n){if(s.startsWith('npm:'))s=s.slice(4).replace('@supabase/supabase-js@2.115.0','@supabase/supabase-js').replace('pdf-lib@1.17.1','pdf-lib').replace('pngjs@7.0.0','pngjs');return n(s,c);}});
 let handler, sent=0, updates=[], authorized=true, jobStatus='pendente', providerFailure=false, rawEmail='', missingItems=false;
 const env={SUPABASE_URL:'https://example.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-key',APP_URL:'https://app.example.com',GOOGLE_CLIENT_ID:'test-id',GOOGLE_CLIENT_SECRET:'test-secret'};
 globalThis.Deno={env:{get:k=>env[k]},serve:fn=>handler=fn};

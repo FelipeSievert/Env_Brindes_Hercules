@@ -1,10 +1,11 @@
+import { recipientLocation, recipientMatchesSearch, recipientText, searchKey } from "../lib/recipient";
 import { DEFAULT_TRACKING_MESSAGE } from "../lib/trackingMessage";
 import AuthorInfo, { MyRecordsFilter } from "./AuthorInfo";
 import { useAuth } from "../auth/AuthGate";
 import { useState } from "react";
 import {
   Eye, Printer, Download, Copy, Search, Trash2, AlertTriangle,
-  PackageCheck, Clock, AlertCircle, X, Save, QrCode, Undo2,
+  PackageCheck, AlertCircle, X, Save, QrCode, Undo2,
 } from "lucide-react";
 import { Declaracao, Responsavel, calcStatusRastreio, StatusRastreio } from "../types";
 import * as db from "../lib/db";
@@ -121,12 +122,11 @@ export default function DeclaracoesGeradas({
     }
   }
 
+  const q = searchKey(search);
   const filtered = declaracoes.filter((d) => {
-    const q = search.toLowerCase();
     const matchQ =
-      String(d.numero ?? "").toLowerCase().includes(q) ||
-      String(d.destinatario?.nome ?? "").toLowerCase().includes(q) ||
-      String(d.destinatario?.cidade ?? "").toLowerCase().includes(q);
+      searchKey(d.numero).includes(q) ||
+      (d.destinatario && recipientMatchesSearch(d.destinatario, q));
     const matchStatus   = filterStatus === "todos"    || d.status === filterStatus;
     const rastreioSt    = calcStatusRastreio(d);
     const matchRastreio = filterRastreio === "todos"  || rastreioSt === filterRastreio;
@@ -215,10 +215,10 @@ export default function DeclaracoesGeradas({
                   }`}
                 >
                   <td className="px-4 py-3.5 text-sm text-[#1E293B] font-['Inter'] font-500">
-                    {dec.destinatario?.nome ?? 'Destinatário não informado'}
+                    {recipientText(dec.destinatario?.nome)}
                   </td>
                   <td className="px-4 py-3.5 text-sm text-[#64748B] font-['Inter'] whitespace-nowrap">
-                    {dec.destinatario?.cidade ?? '—'}/{dec.destinatario?.uf ?? '—'}
+                    {recipientLocation(dec.destinatario?.cidade, dec.destinatario?.uf)}
                   </td>
                   <td className="px-4 py-3.5 text-sm text-[#64748B] font-['Inter'] whitespace-nowrap">
                     {dec.data}

@@ -2,10 +2,12 @@ import type { Authorship } from "../types";
 import { authorName, formatAuthorDate } from "../lib/authorship";
 
 export default function AuthorInfo({ record }: { record: Authorship }) {
+  const legacyEdit = record.updatedAt && (!record.createdAt || Date.parse(record.updatedAt) > Date.parse(record.createdAt) || record.updatedBy !== record.createdBy);
+  const lastEdit = record.lastEditedAt === undefined ? legacyEdit && record.updatedAt : record.lastEditedAt;
   return <div className="min-w-[170px] text-xs text-[#475569] space-y-1">
     <div>{authorName(record.createdByName)}</div>
-    {record.createdAt && <div className="text-[#64748B]">{formatAuthorDate(record.createdAt)}</div>}
-    {record.updatedAt && (!record.createdAt || Date.parse(record.updatedAt) > Date.parse(record.createdAt) || record.updatedBy !== record.createdBy) && <div className="text-[#64748B]">Última alteração: {authorName(record.updatedByName)}<br />{formatAuthorDate(record.updatedAt)}</div>}
+    <div className="text-[#64748B]">{formatAuthorDate(record.createdAt) || "—"}</div>
+    {lastEdit && <div className="text-[#64748B]">Última alteração: {authorName(record.updatedByName)}<br />{formatAuthorDate(lastEdit) || "—"}</div>}
   </div>;
 }
 

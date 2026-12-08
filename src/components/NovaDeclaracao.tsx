@@ -4,7 +4,7 @@ import { loadSignature, type PersonalSignature } from "../lib/signature";
 import { Search, Plus, Trash2, ChevronRight, ChevronLeft, FileText, AlertCircle, X, Tag } from "lucide-react";
 import { Destinatario, Brinde, Declaracao, ItemDeclaracao, Configuracoes } from "../types";
 import * as db from "../lib/db";
-import { recipientForDeclaration } from "../lib/recipient";
+import { EMPTY_RECIPIENT_FIELD, listRecipientCategories, recipientAddress, recipientCategories, recipientDocument, recipientForDeclaration, recipientLocation, recipientMatchesSearch, recipientText } from "../lib/recipient";
 
 interface Props {
   responsaveis: import("../types").Responsavel[];
@@ -47,16 +47,11 @@ export default function NovaDeclaracao({ responsaveis, destinatarios, brindes, c
   const [mensagemRastreio,setMensagemRastreio]=useState(DEFAULT_TRACKING_MESSAGE);
   const local = config.remetente.cidade;
 
-  const allCategorias = Array.from(
-    new Set(destinatarios.flatMap((d) => d.categorias ?? []))
-  ).sort();
-
-  const filteredDest = destinatarios.filter((d) => {
-    const q = destSearch.toLowerCase();
-    const matchSearch = d.nome.toLowerCase().includes(q) || (d.cpfCnpj ?? "").includes(q);
-    const matchCat = !destCategoria || (d.categorias ?? []).includes(destCategoria);
-    return matchSearch && matchCat && !selectedDests.find((s) => s.id === d.id);
-  });
+  const allCategorias = listRecipientCategories(destinatarios);
+  const filteredDest = destinatarios.filter(d =>
+    recipientMatchesSearch(d, destSearch) && (!destCategoria || recipientCategories(d.categorias).includes(destCategoria))
+      && !selectedDests.some(selected => selected.id === d.id)
+  );
 
   const filteredBrindes = brindes.filter(
     (b) => b.quantidade > 0 &&
@@ -246,12 +241,12 @@ export default function NovaDeclaracao({ responsaveis, destinatarios, brindes, c
                     className="w-full px-4 py-3 text-left hover:bg-[#EEF2F7] border-b border-[#DDE3EC]/60 last:border-0 flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-['Inter'] font-500 text-[#1E293B]">{d.nome}</p>
-                        {(d.categorias ?? []).map((c) => (
+                        <p className="text-sm font-['Inter'] font-500 text-[#1E293B]">{recipientText(d.nome)}</p>
+                        {recipientCategories(d.categorias).map((c) => (
                           <span key={c} className="px-1.5 py-0.5 rounded-full bg-[#EEF2F7] text-[#1A3A6B] text-[10px] font-['Inter'] border border-[#C7D4E8]">{c}</span>
                         ))}
                       </div>
-                      <p className="text-xs text-[#64748B]">{d.cpfCnpj} · {d.cidade}/{d.uf}</p>
+                      <p className="text-xs text-[#64748B]">{recipientDocument(d.cpfCnpj)} · {recipientLocation(d.cidade, d.uf)}</p>
                     </div>
                     <Plus size={15} className="text-[#1A3A6B]" />
                   </button>
@@ -265,8 +260,9 @@ export default function NovaDeclaracao({ responsaveis, destinatarios, brindes, c
                 {selectedDests.map((d) => (
                   <div key={d.id} className="flex items-start justify-between gap-4 bg-[#F1F4F8] border border-[#DDE3EC] rounded px-4 py-3">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-['Inter'] font-500 text-[#1E293B]">{d.nome}</p>
-                      <p className="text-xs text-[#64748B]">{d.endereco}, {d.numero} — {d.cidade}/{d.uf}</p>
+                      <p className="text-sm font-['Inter'] font-500 text-[#1E293B]">{recipientText(d.nome)}</p>
+                      <p className="text-xs text-[#64748B]">{[recipientAddress(d.endereco, d.numero, d.complemento), recipientLocation(d.cidade, d.uf)]
+                        .filter(part => part !== EMPTY_RECIPIENT_FIELD).join(" · ") || EMPTY_RECIPIENT_FIELD}</p>
                       <label className="block mt-3 text-xs text-[#475569]" htmlFor={`ac-${d.id}`}>A/C — Aos cuidados de (opcional)</label>
                       <input id={`ac-${d.id}`} maxLength={160} value={d.aosCuidados ?? ""}
                         onChange={e => setSelectedDests(prev => prev.map(dest => dest.id === d.id ? { ...dest, aosCuidados: e.target.value } : dest))}

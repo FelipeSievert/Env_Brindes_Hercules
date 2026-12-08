@@ -1,3 +1,4 @@
+import { recipientAddress, recipientDocument, recipientPostalCode, recipientText, recipientUf } from "../_shared/recipient-format.ts";
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { PNG } from "npm:pngjs@7.0.0";
 import { Buffer } from "node:buffer";
@@ -67,14 +68,17 @@ export async function buildDeclarationPdf(declaration: PdfDeclaration, sender: P
     });
   };
   const partyRows = (p: Party, recipientBox: boolean) => {
-    const address = `${p.endereco ?? ""}, ${p.numero ?? ""}${p.complemento ? ` - ${p.complemento}` : ""}`;
-    return [ `NOME: ${p.nome ?? ""}`, ...(recipientBox && p.aos_cuidados?.trim() ? [`A/C: ${p.aos_cuidados.trim()}`] : []),
-      `ENDEREÇO: ${address}`, `CIDADE: ${p.cidade ?? ""}    UF: ${p.uf ?? ""}`,
-      `CEP: ${p.cep ?? ""}    ${recipientBox ? "CPF/CNPJ" : "CNPJ"}: ${p.cpf_cnpj ?? p.cnpj ?? ""}` ].map(s => s.toUpperCase());
+    const address = recipientAddress(p.endereco, p.numero, p.complemento);
+    return [
+      `NOME: ${recipientText(p.nome)}`,
+      ...(recipientBox && p.aos_cuidados?.trim() ? [`A/C: ${p.aos_cuidados.trim()}`] : []),
+      `ENDEREÇO: ${address}`, `CIDADE: ${recipientText(p.cidade)}    UF: ${recipientUf(p.uf)}`,
+      `CEP: ${recipientPostalCode(p.cep)}    ${recipientBox ? "CPF/CNPJ" : "CNPJ"}: ${recipientDocument(p.cpf_cnpj ?? p.cnpj)}`,
+    ].map(line => line.toUpperCase());
   };
   const leftW = width * 0.48, gap = width * 0.01, rightW = width - leftW - gap;
   const senderRows = partyRows(origin, false), recipientRows = partyRows(recipient, true);
-  const rowHeights = (rows: string[], w: number) => rows.map((row, index) => Math.max(row.startsWith("ENDEREÇO") ? 28 : 18, wrap(row, w - 10).length * 11 + 6));
+  const rowHeights = (rows: string[], w: number) => rows.map(row => Math.max(row.startsWith("ENDEREÇO") ? 28 : 18, wrap(row, w - 10).length * 11 + 6));
   const senderHeights = rowHeights(senderRows, leftW), recipientHeights = rowHeights(recipientRows, rightW);
   const partyHeight = Math.max(senderHeights.reduce((a,b)=>a+b,0),recipientHeights.reduce((a,b)=>a+b,0)) + 18;
   const columns = [width * 0.08, width * 0.59, width * 0.165, width * 0.165];

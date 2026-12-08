@@ -1,4 +1,5 @@
-import { Users, Gift, Package, FileText, Plus, ArrowRight, TrendingUp } from "lucide-react";
+import { recipientText } from "../lib/recipient";
+import { Users, Gift, Package, Plus, ArrowRight, TrendingUp } from "lucide-react";
 import { Destinatario, Brinde, Declaracao, Page } from "../types";
 import DashboardCharts from "./DashboardCharts";
 import { declarationStatuses } from "../lib/declarationStatus";
@@ -140,7 +141,7 @@ export default function Dashboard({ destinatarios, brindes, declaracoes, onNavig
               return (
                 <tr key={d.id} className={i % 2 === 0 ? "bg-white" : "bg-[#F8FAFC]"}>
                   <td className="px-6 py-3.5 text-sm font-['JetBrains_Mono',monospace] text-[#1A3A6B] font-500">{d.numero}</td>
-                  <td className="px-6 py-3.5 text-sm text-[#1E293B] font-['Inter']">{d.destinatario?.nome ?? "Destinatário não informado"}</td>
+                  <td className="px-6 py-3.5 text-sm text-[#1E293B] font-['Inter']">{recipientText(d.destinatario?.nome)}</td>
                   <td className="px-6 py-3.5 text-sm text-[#64748B] font-['Inter']">{d.data}</td>
                   <td className="px-6 py-3.5 text-sm text-[#1E293B] font-['Inter']">{d.totalItens}</td>
                   <td className="px-6 py-3.5 text-sm text-[#1E293B] font-['Inter']">{(Number(d.pesoTotal) || 0).toFixed(2)} kg</td>
